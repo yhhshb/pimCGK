@@ -1,8 +1,77 @@
-#include <assert.h>
+#include <stdlib.h>
 #include <stdio.h>
+#include <assert.h>
 #include "../include/tests.h"
 #include "../include/exceptions.h"
 #include "../../dpu/include/CGK.h"
+
+#include "../../bundled/klib/include/ketopt.h"
+#include "../include/mutate.h"
+#include "../include/edit_distance.h"
+
+int tests_main(int argc, char **argv) {
+    int i, j, err;
+    string_t original;
+    string_t mutated;
+    xoshiro256pp_state_t state;
+    diff_t edit_distance;
+    multiple_embeddings_result_t multiple_stats;
+    opt_t opts;
+
+    assert(argv);
+
+    edit_distance = 0;
+    err = 0;
+    if (!err) err = parse_tests_options(argc, argv, &opts);
+    if (!err) xoshiro256pp_seed_state(&state, opts.seed);
+    if (!err) err = string_create(&original, opts.sequence_length);
+    if (!err) err = string_create(&mutated, opts.sequence_length);
+    if (!err) err = get_random_string(&state, &original, opts.sequence_length);
+    for (i = 0; i < opts.mutation_trials && !err; ++i) {
+        len_t max_len;
+        if (!err) err = mutate(&state, &original, opts.mutation_probability, opts.indel_fraction, opts.extension_probability, &mutated);
+        if (!err) err = compute_edit_distance(original.payload, original.size, mutated.payload, mutated.size, &edit_distance);
+        // fprintf(stderr, "\n%.*s\n%.*s\n\n", original.size, original.payload, mutated.size, mutated.payload);
+        // fprintf(stderr, "original.size = %u | mutated.size = %u\n", original.size, mutated.size);
+        // fprintf(stderr, "edit distance = %lu\n", edit_distance);
+        if (!err) err = multiple_embeddings(edit_distance, &original, &mutated, opts.embedding_trials, &multiple_stats);
+        if (!err) {
+            fprintf(stdout, "%lu,%u,%u,%f,%f,%f,%u,%u,%f,%f,%f\n", 
+                edit_distance, 
+                multiple_stats.min3N, 
+                multiple_stats.max3N, 
+                multiple_stats.avg3N,
+                multiple_stats.avg3Ndistorsion,
+                multiple_stats.p3Nsignificants,
+                multiple_stats.min2N,
+                multiple_stats.max2N,
+                multiple_stats.avg2N,
+                multiple_stats.avg2Ndistorsion,
+                multiple_stats.p2Nsignificants
+            );
+        }
+        if (!err) { /*stats on distorsion*/
+            
+        }
+    }
+    
+    string_destroy(&original);
+    string_destroy(&mutated);
+    if (err) {
+        fprintf(stderr, "Error code %d\n", err);
+        return 1;
+    }
+    return 0;
+}
+
+void multiple_embeddings_result_init(multiple_embeddings_result_t* stats) {
+    assert(stats);
+    stats->min2N = stats->min3N = LEN_MAX;
+    stats->max2N = stats->max3N = 0;
+    stats->avg2N = stats->avg3N = 0;
+    stats->avg2Ndistorsion = stats->avg3Ndistorsion = 0;
+    stats->p2Nsignificants = stats->p3Nsignificants = 0;
+}
 
 int multiple_embeddings(len_t true_ed, string_t* original, string_t* mutated, len_t trials, multiple_embeddings_result_t* stats) {
     int i, err;
@@ -13,9 +82,7 @@ int multiple_embeddings(len_t true_ed, string_t* original, string_t* mutated, le
     assert(mutated);
     assert(stats);
 
-    stats->min2N = stats->min3N = LEN_MAX;
-    stats->max2N = stats->max3N = 0;
-    stats->avg2N = stats->avg3N = 0;
+    multiple_embeddings_result_init(stats);
     err = OK;
     if (!err) err = cgk_embed_create(3*original->size, &oemb3);
     if (!err) err = cgk_embed_create(3*mutated->size, &memb3);
@@ -38,6 +105,10 @@ int multiple_embeddings(len_t true_ed, string_t* original, string_t* mutated, le
         if (stats->max3N < hdist3) stats->max3N = hdist3;
         stats->avg2N += hdist2;
         stats->avg3N += hdist3;
+        stats->avg2Ndistorsion += absl((long)true_ed - hdist2);
+        stats->avg3Ndistorsion += absl((long)true_ed - hdist3);
+        stats->p2Nsignificants += hdist2 > (true_ed * true_ed) ? 1 : 0;
+        stats->p3Nsignificants += hdist3 > (true_ed * true_ed) ? 1 : 0;
     }
     cgk_embed_destroy(&oemb3);
     cgk_embed_destroy(&memb3);
@@ -45,5 +116,61 @@ int multiple_embeddings(len_t true_ed, string_t* original, string_t* mutated, le
     cgk_embed_destroy(&memb2);
     stats->avg2N /= trials;
     stats->avg3N /= trials;
+    stats->avg2Ndistorsion = stats->avg2Ndistorsion / trials * 100;
+    stats->avg3Ndistorsion = stats->avg3Ndistorsion / trials * 100;
+    stats->p2Nsignificants = stats->p2Nsignificants / trials * 100;
+    stats->p3Nsignificants = stats->p3Nsignificants / trials * 100;
     return err;
+}
+
+int parse_tests_options(int argc, char **argv, opt_t* opts) {
+    ketopt_t kopt;
+    int i, c;
+
+    assert(opts);
+
+    kopt = KETOPT_INIT;
+    opts->sequence_length = 0;
+    opts->mutation_trials = 0;
+    opts->embedding_trials = 0;
+    opts->seed = 42;
+    opts->mutation_probability = 0;
+    opts->indel_fraction = 0;
+    opts->extension_probability = 0;
+
+    while((c = ketopt(&kopt, argc, argv, 1, "l:n:b:s:m:f:e:h", NULL)) >= 0) {
+        if (c == 'l') opts->sequence_length = strtoul(kopt.arg, NULL, 10);
+        else if (c == 'n') opts->mutation_trials = strtoul(kopt.arg, NULL, 10);
+        else if (c == 'b') opts->embedding_trials = strtoul(kopt.arg, NULL, 10);
+        else if (c == 's') opts->seed = strtoul(kopt.arg, NULL, 10);
+        else if (c == 'm') opts->mutation_probability = strtod(kopt.arg, NULL);
+        else if (c == 'f') opts->indel_fraction = strtod(kopt.arg, NULL);
+        else if (c == 'e') opts->extension_probability = strtod(kopt.arg, NULL);
+        else if (c == 'h') {
+            print_tests_help();
+            return 0;
+        } else if (c == '?') {
+            fprintf(stderr, "unknown opt: -%c\n", kopt.opt ? kopt.opt : ':');
+            return 1;
+        } else if (c == ':') {
+            fprintf(stderr, "missing arg: -%c\n", kopt.opt ? kopt.opt : ':');
+            return 1;
+        } else {
+            print_tests_help();
+            return 1;
+        }
+    }
+    
+    return 0;
+}
+
+void print_tests_help() {
+    fprintf(stderr, "Options:\n");
+    fprintf(stderr, "\t-l : length of the strings [0]\n");
+    fprintf(stderr, "\t-n : overall mutation trials [0]\n");
+    fprintf(stderr, "\t-b : embedding trials for the same pair of sequences [0]\n");
+    fprintf(stderr, "\t-s : seed [42]\n");
+    fprintf(stderr, "\t-m : overall mutation probability for each trial [0] (0 <= m <= 1)\n");
+    fprintf(stderr, "\t-f : indel fraction of the total mutations [0] (0 <= f <= 1)\n");
+    fprintf(stderr, "\t-e : extension probability of each indel [0] (0 <= e <= 1)\n");
 }
