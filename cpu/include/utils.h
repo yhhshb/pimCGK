@@ -2,6 +2,7 @@
 #define UTILS_H
 
 #include <stddef.h>
+#include <time.h>
 #include "../include/string_utils.h"
 
 typedef struct {
@@ -15,5 +16,7 @@ typedef struct {
 } opt_t;
 
 unsigned long absl(long a);
+
+size_t get_timediff(clock_t start, clock_t stop);
 
 #endif

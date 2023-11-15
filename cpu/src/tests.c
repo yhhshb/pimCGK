@@ -17,6 +17,8 @@ int tests_main(int argc, char **argv) {
     diff_t edit_distance;
     multiple_embeddings_result_t multiple_stats;
     opt_t opts;
+    clock_t start, stop;
+    size_t ed_time;
 
     assert(argv);
 
@@ -27,25 +29,35 @@ int tests_main(int argc, char **argv) {
     if (!err) err = string_create(&original, opts.sequence_length);
     if (!err) err = string_create(&mutated, opts.sequence_length);
     if (!err) err = get_random_string(&state, &original, opts.sequence_length);
+    fprintf(stdout, "ED,ED time,3N min,3N avg,3N max,3N time,3N (online) time,3N distorsion,3N significant %%,2N min,2N avg,2N max,2N time,2N (online) time,2N distorsion,2N significant %%\n");
     for (i = 0; i < opts.mutation_trials && !err; ++i) {
         len_t max_len;
         if (!err) err = mutate(&state, &original, opts.mutation_probability, opts.indel_fraction, opts.extension_probability, &mutated);
+        start = clock();
         if (!err) err = compute_edit_distance(original.payload, original.size, mutated.payload, mutated.size, &edit_distance);
+        stop = clock();
+        ed_time = get_timediff(start, stop);
         // fprintf(stderr, "\n%.*s\n%.*s\n\n", original.size, original.payload, mutated.size, mutated.payload);
         // fprintf(stderr, "original.size = %u | mutated.size = %u\n", original.size, mutated.size);
         // fprintf(stderr, "edit distance = %lu\n", edit_distance);
-        if (!err) err = multiple_embeddings(edit_distance, &original, &mutated, opts.embedding_trials, &multiple_stats);
+        /* 144 is the constant c from the paper: P[H_d(emb(x), emb(y)) < c * E_d(x, y)] >= 1 - 12/sqrt(c) - O(1/n)*/
+        if (!err) err = multiple_embeddings(edit_distance, &original, &mutated, opts.embedding_trials, 144, &multiple_stats);
         if (!err) {
-            fprintf(stdout, "%lu,%u,%u,%f,%f,%f,%u,%u,%f,%f,%f\n", 
+            fprintf(stdout, "%lu,%lu,%u,%.2f,%u,%lu,%lu,%.2f,%.2f,%u,%.2f,%u,%lu,%lu,%.2f,%.2f\n", 
                 edit_distance, 
+                ed_time,
                 multiple_stats.min3N, 
-                multiple_stats.max3N, 
                 multiple_stats.avg3N,
+                multiple_stats.max3N,
+                multiple_stats.time3N,
+                multiple_stats.time3N_fast,
                 multiple_stats.avg3Ndistorsion,
                 multiple_stats.p3Nsignificants,
                 multiple_stats.min2N,
-                multiple_stats.max2N,
                 multiple_stats.avg2N,
+                multiple_stats.max2N,
+                multiple_stats.time2N,
+                multiple_stats.time2N_fast,
                 multiple_stats.avg2Ndistorsion,
                 multiple_stats.p2Nsignificants
             );
@@ -71,12 +83,15 @@ void multiple_embeddings_result_init(multiple_embeddings_result_t* stats) {
     stats->avg2N = stats->avg3N = 0;
     stats->avg2Ndistorsion = stats->avg3Ndistorsion = 0;
     stats->p2Nsignificants = stats->p3Nsignificants = 0;
+    stats->time2N = stats->time3N = 0;
+    stats->time2N_fast = stats->time3N_fast = 0;
 }
 
-int multiple_embeddings(len_t true_ed, string_t* original, string_t* mutated, len_t trials, multiple_embeddings_result_t* stats) {
+int multiple_embeddings(len_t true_ed, string_t* original, string_t* mutated, len_t trials, unsigned int c, multiple_embeddings_result_t* stats) {
     int i, err;
     embedding_t oemb3, memb3, oemb2, memb2;
-    len_t hdist3, hdist2, min_2N_distance, min_3N_distance;
+    len_t hdist3, hdist2, hdist3_fast, hdist2_fast, min_2N_distance, min_3N_distance;
+    clock_t start, stop;
 
     assert(original);
     assert(mutated);
@@ -88,38 +103,97 @@ int multiple_embeddings(len_t true_ed, string_t* original, string_t* mutated, le
     if (!err) err = cgk_embed_create(3*mutated->size, &memb3);
     if (!err) err = cgk_embed_create(2*original->size, &oemb2);
     if (!err) err = cgk_embed_create(2*mutated->size, &memb2);
+    // fprintf(stderr, "%.*s\n", original->size, original->payload);
+    // fprintf(stderr, "%.*s\n", mutated->size, mutated->payload);
     for(i = 0; i < trials; ++i) {
-        if (!err) err = cgk_embed_str_3N(original, &oemb3, i);
-        if (!err) err = cgk_embed_str_3N(mutated, &memb3, i);
+        /*-- 3N embedding*/
+        start = clock();
+        if (!err) err = cgk_3N_embed_str(original, &oemb3, i);
+        if (!err) err = cgk_3N_embed_str(mutated,  &memb3, i);
         if (!err) err = cgk_compare_embedded(&oemb3, &memb3, &hdist3);
-        // fprintf(stderr, "%.*s\n", oemb3.size, oemb3.payload);
-        // fprintf(stderr, "%.*s\n", memb3.size, memb3.payload);
-        // fprintf(stderr, "3N comparison done: %u\n", hdist3);
-        if (!err) err = cgk_embed_str_2N(original, &oemb2, i);
-        if (!err) err = cgk_embed_str_2N(mutated, &memb2, i);
+        stop = clock();
+        stats->time3N += get_timediff(start, stop);
+        if (!err && true_ed == 0 && hdist3 != 0) {
+            fprintf(stderr, "Error: CGK 3N gives different embeddings for equal sequences\n");
+            fprintf(stderr, "%.*s of size: %u\n", original->size, original->payload, original->size);
+            fprintf(stderr, "%.*s of size: %u\n", mutated->size, mutated->payload, mutated->size);
+            fprintf(stderr, "%.*s\n", oemb3.size, oemb3.payload);
+            fprintf(stderr, "%.*s\n", memb3.size, memb3.payload);
+            err = RUNTIME_ERROR;   
+        }
+
+        /*-- 3N embedding (online/fast version)*/
+        start = clock();
+        if (!err) err = cgk_3N_compare_fast(original, mutated, i, &hdist3_fast);
+        stop = clock();
+        stats->time3N_fast += get_timediff(start, stop);
+        if (!err && (hdist3 != hdist3_fast)) {
+            fprintf(stderr, "3N distances do not match. normal: %u, fast: %u\n", hdist3, hdist3_fast);
+            fprintf(stderr, "%.*s\n", oemb3.size, oemb3.payload);
+            fprintf(stderr, "%.*s\n", memb3.size, memb3.payload);
+            fprintf(stderr, "3N comparison done: %u\n", hdist3);
+            err = RUNTIME_ERROR;
+        }
+
+        /*-- 2N embedding*/
+        start = clock();
+        if (!err) err = cgk_2N_embed_str(original, &oemb2, i);
+        if (!err) err = cgk_2N_embed_str(mutated,  &memb2, i);
         if (!err) err = cgk_compare_embedded(&oemb2, &memb2, &hdist2);
-        // fprintf(stderr, "2N comparison done: %u\n", hdist2);
-        if (stats->min2N > hdist2) stats->min2N = hdist2;
-        if (stats->min3N > hdist3) stats->min3N = hdist3;
-        if (stats->max2N < hdist2) stats->max2N = hdist2;
-        if (stats->max3N < hdist3) stats->max3N = hdist3;
-        stats->avg2N += hdist2;
-        stats->avg3N += hdist3;
-        stats->avg2Ndistorsion += absl((long)true_ed - hdist2);
-        stats->avg3Ndistorsion += absl((long)true_ed - hdist3);
-        stats->p2Nsignificants += hdist2 > (true_ed * true_ed) ? 1 : 0;
-        stats->p3Nsignificants += hdist3 > (true_ed * true_ed) ? 1 : 0;
+        stop = clock();
+        stats->time2N += get_timediff(start, stop);
+        if (!err && true_ed == 0 && hdist2 != 0) {
+            fprintf(stderr, "Error: CGK 2N gives different embeddings for equal sequences\n");
+            fprintf(stderr, "%.*s of size: %u\n", original->size, original->payload, original->size);
+            fprintf(stderr, "%.*s of size: %u\n", mutated->size, mutated->payload, mutated->size);
+            fprintf(stderr, "%.*s of size: %u\n", oemb2.size, oemb2.payload, oemb2.size);
+            fprintf(stderr, "%.*s of size: %u\n", memb2.size, memb2.payload, memb2.size);
+            err = RUNTIME_ERROR;   
+        }
+
+        /*-- 2N embedding (online/fast version)*/
+        start = clock();
+        if (!err) err = cgk_2N_compare_fast(original, mutated, i, &hdist2_fast);
+        stop = clock();
+        stats->time2N_fast += get_timediff(start, stop);
+        if (!err && (hdist2 != hdist2_fast)) {
+            fprintf(stderr, "2N distances do not match. normal: %u, fast: %u\n", hdist2, hdist2_fast);
+            fprintf(stderr, "%.*s\n", oemb2.size, oemb2.payload);
+            fprintf(stderr, "%.*s\n", memb2.size, memb2.payload);
+            fprintf(stderr, "2N comparison done: %u\n", hdist2);
+            err = RUNTIME_ERROR;
+        }
+
+        /* Collecting statistics */
+        if (!err) {
+            if (stats->min2N > hdist2) stats->min2N = hdist2;
+            if (stats->min3N > hdist3) stats->min3N = hdist3;
+            if (stats->max2N < hdist2) stats->max2N = hdist2;
+            if (stats->max3N < hdist3) stats->max3N = hdist3;
+            stats->avg2N += hdist2;
+            stats->avg3N += hdist3;
+            stats->avg2Ndistorsion += absl((long)true_ed - hdist2);
+            stats->avg3Ndistorsion += absl((long)true_ed - hdist3);
+            stats->p2Nsignificants += hdist2 > (c * true_ed * true_ed) ? 1 : 0;
+            stats->p3Nsignificants += hdist3 > (c * true_ed * true_ed) ? 1 : 0;
+        }
     }
     cgk_embed_destroy(&oemb3);
     cgk_embed_destroy(&memb3);
     cgk_embed_destroy(&oemb2);
     cgk_embed_destroy(&memb2);
-    stats->avg2N /= trials;
-    stats->avg3N /= trials;
-    stats->avg2Ndistorsion = stats->avg2Ndistorsion / trials * 100;
-    stats->avg3Ndistorsion = stats->avg3Ndistorsion / trials * 100;
-    stats->p2Nsignificants = stats->p2Nsignificants / trials * 100;
-    stats->p3Nsignificants = stats->p3Nsignificants / trials * 100;
+    if (!err) {
+        stats->avg2N /= trials;
+        stats->avg3N /= trials;
+        stats->avg2Ndistorsion = stats->avg2Ndistorsion / trials;
+        stats->avg3Ndistorsion = stats->avg3Ndistorsion / trials;
+        stats->p2Nsignificants = stats->p2Nsignificants / trials * 100;
+        stats->p3Nsignificants = stats->p3Nsignificants / trials * 100;
+        stats->time2N /= trials;
+        stats->time3N /= trials;
+        stats->time2N_fast /= trials;
+        stats->time3N_fast /= trials;
+    }
     return err;
 }
 
