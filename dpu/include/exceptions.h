@@ -8,7 +8,8 @@ typedef enum {
     ARGUMENT_ERROR,
     PARSE_ERROR,
     MALLOC_ERROR,
-    NULLPTR_ERROR
+    NULLPTR_ERROR,
+    OVERFLOW_ERROR
 } cgk_error_t;
 
 #endif

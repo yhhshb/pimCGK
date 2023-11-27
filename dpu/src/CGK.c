@@ -32,7 +32,7 @@ int cgk_embed_destroy(embedding_t* embedding) {
     return OK;
 }
 
-int cgk_3N_embed_str(string_t* str, embedding_t* embedded, seed_t seed) {
+int cgk_3N_embed_str(char* str, len_t size, embedding_t* embedded, seed_t seed) {
     xoshiro128pp_state_t state;
     xoshiro128pp_t buffer[4];
     len_t i, j, k;
@@ -40,7 +40,7 @@ int cgk_3N_embed_str(string_t* str, embedding_t* embedded, seed_t seed) {
 
     assert(str);
     assert(embedded);
-    assert(embedded->size >= 3 * str->size);
+    assert(embedded->size >= 3 * size);
     
     xoshiro128pp_seed_state(&state, seed);
     j = 0;
@@ -49,8 +49,8 @@ int cgk_3N_embed_str(string_t* str, embedding_t* embedded, seed_t seed) {
             #pragma unroll
             for(k = 0; k < 4; ++k) buffer[k] = xoshiro128pp_next(&state); // get bitarray chunk 
         }
-        c = str->payload[j];
-        embedded->payload[i] = j < str->size ? c : '\0';
+        c = str[j];
+        embedded->payload[i] = j < size ? c : '\0';
         j += buffer[(c >> 1) & 0x03] & BIT_MASK;
         #pragma unroll
         for(k = 0; k < 4; ++k) buffer[k] >>= 1;
@@ -60,7 +60,7 @@ int cgk_3N_embed_str(string_t* str, embedding_t* embedded, seed_t seed) {
 
 #define REGENERATE_BUFFER 
 
-int cgk_2N_embed_str(string_t* str, embedding_t* embedded, seed_t seed) {
+int cgk_2N_embed_str(char* str, len_t size, embedding_t* embedded, seed_t seed) {
     xoshiro128pp_state_t state;
     xoshiro128pp_t buffer[4];
     len_t i, j, k;
@@ -68,13 +68,13 @@ int cgk_2N_embed_str(string_t* str, embedding_t* embedded, seed_t seed) {
 
     assert(str);
     assert(embedded);
-    assert(embedded->size >= 2 * str->size);
+    assert(embedded->size >= 2 * size);
 
     xoshiro128pp_seed_state(&state, seed);
     #pragma unroll
     for(k = 0; k < 4; ++k) buffer[k] = xoshiro128pp_next(&state); /* init first chunk of random bitvector */
-    for(i = 0, j = 0; j < str->size; ++j) {
-        c = str->payload[j];
+    for(i = 0, j = 0; j < size; ++j) {
+        c = str[j];
         if (buffer[(c >> 1) & 0x03] & BIT_MASK) { /* doubling the current char depends on the current i position */
             embedded->payload[i++] = c;
             if (!(i & MASK_LOW32)) {
@@ -133,7 +133,7 @@ int cgk_compare_embedded(embedding_t* embedding1, embedding_t* embedding2, len_t
     return OK;
 }
 
-int cgk_3N_compare_fast(string_t* str1, string_t* str2, len_t seed, len_t* hamming_distance) {
+int cgk_3N_compare_fast(char* str1, len_t size1, char* str2, len_t size2, len_t seed, len_t* hamming_distance) {
     xoshiro128pp_state_t state;
     xoshiro128pp_t buffer[4];
     len_t emb_size1, emb_size2, i, idx1, idx2, k;
@@ -144,8 +144,8 @@ int cgk_3N_compare_fast(string_t* str1, string_t* str2, len_t seed, len_t* hammi
     assert(hamming_distance);
 
     *hamming_distance = 0;
-    emb_size1 = (str1->size << 1) + str1->size;
-    emb_size2 = (str2->size << 1) + str2->size;
+    emb_size1 = (size1 << 1) + size1;
+    emb_size2 = (size2 << 1) + size2;
 
     i = idx1 = idx2 = 0;
     c1 = c2 = 'N';
@@ -156,8 +156,8 @@ int cgk_3N_compare_fast(string_t* str1, string_t* str2, len_t seed, len_t* hammi
             for(k = 0; k < 4; ++k) buffer[k] = xoshiro128pp_next(&state); // get bitarray chunk 
         }
 
-        c1 = (i < emb_size1 && idx1 < str1->size) ? str1->payload[idx1] : '\0';
-        c2 = (i < emb_size2 && idx2 < str2->size) ? str2->payload[idx2] : '\0';
+        c1 = (i < emb_size1 && idx1 < size1) ? str1[idx1] : '\0';
+        c2 = (i < emb_size2 && idx2 < size2) ? str2[idx2] : '\0';
         if (c1 != c2) ++(*hamming_distance);
 
         idx1 += buffer[(c1 >> 1) & 0x03] & BIT_MASK;
@@ -238,7 +238,7 @@ void cgk_2N_state_update(cgk_2N_state_t* state) {
     }
 }
 
-int cgk_2N_compare_fast(string_t* str1, string_t* str2, len_t seed, len_t* hamming_distance) {
+int cgk_2N_compare_fast(char* str1, len_t size1, char* str2, len_t size2, len_t seed, len_t* hamming_distance) {
     cgk_2N_state_t s1, s2;
 
     assert(str1);
@@ -249,9 +249,9 @@ int cgk_2N_compare_fast(string_t* str1, string_t* str2, len_t seed, len_t* hammi
 
     cgk_2N_state_init(&s1, seed);
     cgk_2N_state_init(&s2, seed);
-    while((s1.idx < str1->size || s2.idx < str2->size) && (s1.c != '\0' || s2.c != '\0')) {
-        s1.c = s1.idx < str1->size ? str1->payload[s1.idx] : '\0';
-        s2.c = s2.idx < str2->size ? str2->payload[s2.idx] : '\0';
+    while((s1.idx < size1 || s2.idx < size2) && (s1.c != '\0' || s2.c != '\0')) {
+        s1.c = s1.idx < size1 ? str1[s1.idx] : '\0';
+        s2.c = s2.idx < size2 ? str2[s2.idx] : '\0';
         if (s1.c != s2.c) ++(*hamming_distance);
 
         cgk_2N_state_update(&s1);

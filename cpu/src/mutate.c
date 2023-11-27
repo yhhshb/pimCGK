@@ -6,7 +6,7 @@
 
 typedef enum {SUBSTITUTION, INSERTION, DELETION, IDENTITY} mtype_t;
 
-int mutate(xoshiro256pp_state_t* state, string_t* str, float mut_rate, float indel_fraction, float ext_prob, string_t* mutated) {
+int mutate(xoshiro256pp_state_t* state, char* str, size_t size, float mut_rate, float indel_fraction, float ext_prob, string_t* mutated) {
     len_t i, j, indel_len, substitutions, insertions, deletions, total_indel_len;
     mtype_t indel_type;
 
@@ -25,9 +25,9 @@ int mutate(xoshiro256pp_state_t* state, string_t* str, float mut_rate, float ind
     total_indel_len = 0;
     mutated->size = 0;
 
-    for(i = 0; i < str->size; ++i) {
+    for(i = 0; i < size; ++i) {
         char c;
-        c = enc_nuc_table[str->payload[i]];
+        c = enc_nuc_table[str[i]];
         if (indel_len == 0 && c < 4 && random_probability(state) < mut_rate) {
             if (random_probability(state) >= indel_fraction) { /*substitution*/
                 float r;

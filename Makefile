@@ -1,6 +1,7 @@
-OPTS := -ansi -pedantic-errors -Wno-comment -Wno-long-long -g
+OPTS := -pedantic-errors -Wno-comment -Wno-long-long -O3
 
 MODULES   := cpu dpu bundled/fastrange bundled/klib bundled/xoshiro256++ #bundled/edlib
+LIBS	  := -lpthread
 SRC_DIR   := $(foreach item,$(MODULES),$(item)/src) #$(addprefix $(MODULES),src)
 INC_DIR   := $(foreach item,$(MODULES),$(item)/include)
 BUILD_DIR := build#$(addprefix build/,$(MODULES))
@@ -42,7 +43,7 @@ endef
 all: checkdirs build/pimCGK
 
 build/pimCGK: $(OBJ)
-	$(CC) $^ -o $@
+	$(CC) $^ -o $@ $(LIBS)
 
 checkdirs: $(BUILD_DIR)
 

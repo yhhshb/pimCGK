@@ -1,13 +1,40 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <assert.h>
+#include <time.h>
 #include "../include/tests.h"
 #include "../include/exceptions.h"
-#include "../../dpu/include/CGK.h"
-
-#include "../../bundled/klib/include/ketopt.h"
+#include "../include/string_utils.h"
+#include "../include/utils.h"
 #include "../include/mutate.h"
 #include "../include/edit_distance.h"
+#include "../../dpu/include/CGK.h"
+#include "../../bundled/klib/include/ketopt.h"
+
+typedef struct {
+    len_t sequence_length;
+    size_t mutation_trials;
+    size_t embedding_trials;
+    uint64_t seed;
+    double mutation_probability;
+    double indel_fraction;
+    double extension_probability;
+} opt_t;
+
+typedef struct {
+    len_t min2N, max2N;
+    len_t min3N, max3N;
+    double avg2N, avg3N;
+    double avg2Ndistorsion, avg3Ndistorsion;
+    double p2Nsignificants, p3Nsignificants; /* percentage of errors depassing true_ed**2 */
+    clock_t time2N, time3N;
+    clock_t time2N_fast, time3N_fast;
+} multiple_embeddings_result_t;
+
+void print_tests_help();
+int parse_test_options(int argc, char **argv, opt_t* opts);
+int multiple_embeddings(len_t true_ed, string_t* str1, string_t* str2, len_t trials, unsigned int c, multiple_embeddings_result_t* stats);
+void multiple_embeddings_result_init(multiple_embeddings_result_t* r);
 
 int tests_main(int argc, char **argv) {
     int i, j, err;
@@ -24,7 +51,7 @@ int tests_main(int argc, char **argv) {
 
     edit_distance = 0;
     err = 0;
-    if (!err) err = parse_tests_options(argc, argv, &opts);
+    if (!err) err = parse_test_options(argc, argv, &opts);
     if (!err) xoshiro256pp_seed_state(&state, opts.seed);
     if (!err) err = string_create(&original, opts.sequence_length);
     if (!err) err = string_create(&mutated, opts.sequence_length);
@@ -32,7 +59,7 @@ int tests_main(int argc, char **argv) {
     fprintf(stdout, "ED,ED time,3N min,3N avg,3N max,3N time,3N (online) time,3N distorsion,3N significant %%,2N min,2N avg,2N max,2N time,2N (online) time,2N distorsion,2N significant %%\n");
     for (i = 0; i < opts.mutation_trials && !err; ++i) {
         len_t max_len;
-        if (!err) err = mutate(&state, &original, opts.mutation_probability, opts.indel_fraction, opts.extension_probability, &mutated);
+        if (!err) err = mutate(&state, original.payload, original.size, opts.mutation_probability, opts.indel_fraction, opts.extension_probability, &mutated);
         start = clock();
         if (!err) err = compute_edit_distance(original.payload, original.size, mutated.payload, mutated.size, &edit_distance);
         stop = clock();
@@ -108,8 +135,8 @@ int multiple_embeddings(len_t true_ed, string_t* original, string_t* mutated, le
     for(i = 0; i < trials; ++i) {
         /*-- 3N embedding*/
         start = clock();
-        if (!err) err = cgk_3N_embed_str(original, &oemb3, i);
-        if (!err) err = cgk_3N_embed_str(mutated,  &memb3, i);
+        if (!err) err = cgk_3N_embed_str(original->payload, original->size, &oemb3, i);
+        if (!err) err = cgk_3N_embed_str(mutated->payload,  mutated->size, &memb3, i);
         if (!err) err = cgk_compare_embedded(&oemb3, &memb3, &hdist3);
         stop = clock();
         stats->time3N += get_timediff(start, stop);
@@ -124,7 +151,7 @@ int multiple_embeddings(len_t true_ed, string_t* original, string_t* mutated, le
 
         /*-- 3N embedding (online/fast version)*/
         start = clock();
-        if (!err) err = cgk_3N_compare_fast(original, mutated, i, &hdist3_fast);
+        if (!err) err = cgk_3N_compare_fast(original->payload, original->size, mutated->payload, mutated->size, i, &hdist3_fast);
         stop = clock();
         stats->time3N_fast += get_timediff(start, stop);
         if (!err && (hdist3 != hdist3_fast)) {
@@ -137,8 +164,8 @@ int multiple_embeddings(len_t true_ed, string_t* original, string_t* mutated, le
 
         /*-- 2N embedding*/
         start = clock();
-        if (!err) err = cgk_2N_embed_str(original, &oemb2, i);
-        if (!err) err = cgk_2N_embed_str(mutated,  &memb2, i);
+        if (!err) err = cgk_2N_embed_str(original->payload, original->size, &oemb2, i);
+        if (!err) err = cgk_2N_embed_str(mutated->payload, mutated->size,  &memb2, i);
         if (!err) err = cgk_compare_embedded(&oemb2, &memb2, &hdist2);
         stop = clock();
         stats->time2N += get_timediff(start, stop);
@@ -153,7 +180,7 @@ int multiple_embeddings(len_t true_ed, string_t* original, string_t* mutated, le
 
         /*-- 2N embedding (online/fast version)*/
         start = clock();
-        if (!err) err = cgk_2N_compare_fast(original, mutated, i, &hdist2_fast);
+        if (!err) err = cgk_2N_compare_fast(original->payload, original->size, mutated->payload, mutated->size, i, &hdist2_fast);
         stop = clock();
         stats->time2N_fast += get_timediff(start, stop);
         if (!err && (hdist2 != hdist2_fast)) {
@@ -197,7 +224,7 @@ int multiple_embeddings(len_t true_ed, string_t* original, string_t* mutated, le
     return err;
 }
 
-int parse_tests_options(int argc, char **argv, opt_t* opts) {
+int parse_test_options(int argc, char **argv, opt_t* opts) {
     ketopt_t kopt;
     int i, c;
 

@@ -1,0 +1,240 @@
+
+#include <stdlib.h>
+#include <stdio.h>
+#include <assert.h>
+#include "../include/common.h"
+#include "../include/exceptions.h"
+#include "../include/mutate.h"
+#include "../../bundled/klib/include/ketopt.h"
+
+#define TRUE 1
+#define FALSE 0
+
+int bucket_init(opt_t const* const opts, xoshiro256pp_state_t *const state, bucket_t* bucket) {
+    string_t buffer;
+    len_t i;
+    int err;
+
+    assert(opts);
+    assert(state);
+    assert(bucket);
+
+    err = OK;
+    if (!err) err = string_create(&buffer, opts->sequence_length);
+    if (!err) err = string_create(&bucket->sequences, opts->sequence_length * opts->bucket_size);
+    if (!err) err = get_random_string(state, &bucket->sequences, opts->sequence_length);
+    // fprintf(stderr, "original:\n%.*s\n", opts->sequence_length, bucket->sequences.payload);
+    bucket->sizes = (len_t*)malloc(opts->bucket_size * sizeof(len_t));
+    if (bucket->sizes == NULL) err = MALLOC_ERROR;
+    bucket->sizes[0] = opts->sequence_length;
+    for (i = 1; i < opts->bucket_size && !err; ++i) {
+        err = mutate(state, bucket->sequences.payload, bucket->sizes[0], opts->mutation_probability, opts->indel_fraction, opts->extension_probability, &buffer);
+        bucket->sizes[i] = buffer.size;
+        if (!err) err = string_concat(&bucket->sequences, &buffer);
+        // fprintf(stderr, "mutated [%u]:\n%.*s\n", i - 1, buffer.size, buffer.payload);
+    }
+    return err;
+}
+
+int bucket_destroy(bucket_t *const bucket) {
+    int err;
+    err = OK;
+    err = string_destroy(&bucket->sequences);
+    if (bucket->sizes) {
+        free(bucket->sizes);
+        bucket->sizes = NULL;
+    }
+    return err;
+}
+
+int io_init(opt_t const * const opts, io_t *const io_vector) {
+    xoshiro256pp_state_t state;
+    int i;
+
+    assert(opts);
+    assert(io_vector);
+
+    xoshiro256pp_seed_state(&state, opts->seed);
+    io_vector->size = opts->n;
+    io_vector->slice = (io_slice_t*)malloc(opts->n * sizeof(io_slice_t));
+    if (io_vector->slice == NULL) return MALLOC_ERROR;
+    for (i = 0; i < io_vector->size; ++i) {
+        bucket_init(opts, &state, &io_vector->slice[i].bucket);
+        io_vector->slice[i].permutation = (len_t*)malloc((opts->bucket_size - 1) * sizeof(len_t));
+        if (io_vector->slice[i].permutation == NULL) return MALLOC_ERROR;
+        io_vector->slice[i].err = OK;
+    }
+    return OK;
+}
+
+int io_destroy(io_t *const io_vector) {
+    int i;
+    for (i = 0; i < io_vector->size; ++i) {
+        bucket_destroy(&io_vector->slice[i].bucket);
+        if (io_vector->slice[i].permutation) {
+            free(io_vector->slice[i].permutation);
+            io_vector->slice[i].permutation = NULL;
+        }
+    }
+    return OK;
+}
+
+typedef struct {
+    len_t idx;
+    len_t val;
+} pair_t;
+
+int sort_pair_by_value(const void* a, const void* b) {
+    pair_t p1 = *(const pair_t*)a;
+    pair_t p2 = *(const pair_t*)b;
+
+    if (p1.val == p2.val) return (long)p1.idx - (long)p2.idx; /* stable sorting */
+    return (long)p1.val - (long)p2.val;
+}
+
+int aggregate_results(opt_t const * const opts, io_t const * const results, len_t *const index) {
+    pair_t* pairs;
+    size_t psize;
+    int err, i, j;
+
+    assert(opts);
+    assert(results);
+    assert(index);
+
+    psize = opts->bucket_size - 1;
+    pairs = (pair_t*) malloc(psize * sizeof(pair_t));
+    for (i = 0; i < results->size; ++i) {
+        for (j = 0; j < psize; ++j) {
+            pairs[j].idx = j;
+            pairs[j].val = results->slice[i].permutation[j];
+        }
+
+        /*
+        fprintf(stderr, "Before sorting:\n");
+        for (j = 0; j < psize; ++j) {
+            fprintf(stderr, "(%u, %u), ", pairs[j].idx, pairs[j].val);
+        }
+        fprintf(stderr, "\n");
+        */
+
+        qsort(pairs, psize, sizeof(pair_t), sort_pair_by_value);
+
+        /*
+        fprintf(stderr, "After sorting:\n");
+        for (j = 0; j < psize; ++j) {
+            fprintf(stderr, "(%u, %u), ", pairs[j].idx, pairs[j].val);
+        }
+        fprintf(stderr, "\n");
+        */
+
+        for (j = 0; j < psize; ++j) {
+            index[i * psize + j] = pairs[j].idx;
+        }
+    }
+
+    free(pairs);
+    return OK;
+}
+
+int print_aggregated_results(FILE* ostrm, len_t n, len_t bucket_size, len_t* distances) {
+    int i, j;
+    size_t dlen, psize;
+
+    assert(ostrm);
+    assert(distances);
+
+    psize = bucket_size - 1;
+    dlen = n * psize;
+    
+    for (i = 0; i < n; ++i) {
+        fprintf(ostrm, "[");
+        for (j = 0; j < psize; ++j) {
+            fprintf(ostrm, "%u", distances[i * psize + j]);
+            if (j != psize - 1) fprintf(ostrm, ", ");
+        }
+        fprintf(ostrm, "]\n");
+    }
+    
+    return OK;
+}
+
+void print_help() {
+    fprintf(stderr, "Options:\n");
+    fprintf(stderr, "\t-n : number of strings [0]\n");
+    fprintf(stderr, "\t-l : length of the strings [0]\n");
+    fprintf(stderr, "\t-b : bucket size (random sequence + its mutations)[1]\n");
+    fprintf(stderr, "\t-d : embedding trials for the same pair of sequences [0]\n");
+    fprintf(stderr, "\t-t : number of threads (or DPUs) [1]\n");
+    fprintf(stderr, "\t-s : seed [42]\n");
+    fprintf(stderr, "\t-m : overall mutation probability for each trial [0] (0 <= m <= 1)\n");
+    fprintf(stderr, "\t-f : indel fraction of the total mutations [0] (0 <= f <= 1)\n");
+    fprintf(stderr, "\t-e : extension probability of each indel [0] (0 <= e <= 1)\n");
+}
+
+int parse_options(int argc, char **argv, opt_t* opts) {
+    ketopt_t kopt;
+    int i, c;
+
+    assert(opts);
+
+    kopt = KETOPT_INIT;
+    opts->n = 0;
+    opts->sequence_length = 0;
+    opts->bucket_size = 1;
+    opts->embedding_trials = 0;
+    opts->nthreads = 1;
+    opts->seed = 42;
+    opts->mutation_probability = 0;
+    opts->indel_fraction = 0;
+    opts->extension_probability = 0;
+    opts->verbose = 0;
+
+    while((c = ketopt(&kopt, argc, argv, 1, "l:n:b:d:t:s:m:f:e:v:h", NULL)) >= 0) {
+        /**/ if (c == 'n') opts->n = strtoul(kopt.arg, NULL, 10);
+        else if (c == 'l') opts->sequence_length = strtoul(kopt.arg, NULL, 10);
+        else if (c == 'b') opts->bucket_size = strtoul(kopt.arg, NULL, 10);
+        else if (c == 'd') opts->embedding_trials = strtoul(kopt.arg, NULL, 10);
+        else if (c == 't') opts->nthreads = strtoul(kopt.arg, NULL, 10);
+        else if (c == 's') opts->seed = strtoul(kopt.arg, NULL, 10);
+        else if (c == 'm') opts->mutation_probability = strtod(kopt.arg, NULL);
+        else if (c == 'f') opts->indel_fraction = strtod(kopt.arg, NULL);
+        else if (c == 'e') opts->extension_probability = strtod(kopt.arg, NULL);
+        else if (c == 'v') {
+            size_t verbose = strtoul(kopt.arg, NULL, 10);
+            if (verbose > 255) {
+                fprintf(stderr, "too high degree of verbosiness\n");
+                return ERROR;
+            }
+            opts->verbose = (unsigned char)verbose;
+        } else if (c == 'h') {
+            print_help();
+            return OK;
+        } else if (c == '?') {
+            fprintf(stderr, "unknown opt: -%c\n", kopt.opt ? kopt.opt : ':');
+            return ERROR;
+        } else if (c == ':') {
+            fprintf(stderr, "missing arg: -%c\n", kopt.opt ? kopt.opt : ':');
+            return ERROR;
+        } else {
+            print_help();
+            return ERROR;
+        }
+    }
+    /* total embeddings = (n * bucket_size * embedding_trials) */
+    if (opts->verbose > 0) fprintf(stderr, "Total comparisons: %lu\n", (size_t)opts->n * opts->bucket_size * opts->embedding_trials);
+    return OK;
+}
+
+void print_options(FILE* ostrm, opt_t* options) {
+    assert(ostrm);
+    assert(options);
+    fprintf(ostrm, "number of sequences: %u\n", options->n);
+    fprintf(ostrm, "sequence length: %u\n", options->sequence_length);
+    fprintf(ostrm, "bucket size: %u\n", options->bucket_size);
+    fprintf(ostrm, "embedding trials: %u\n", options->embedding_trials);
+    fprintf(ostrm, "threads: %u\n", options->nthreads);
+    fprintf(ostrm, "seed: %llu\n", options->seed);
+    fprintf(ostrm, "mutation probability: %f\n", options->mutation_probability);
+    fprintf(ostrm, "indel fraction: %f\n", options->indel_fraction);
+    fprintf(ostrm, "extension probability: %f\n", options->extension_probability);
+}
