@@ -3,10 +3,10 @@
 #include "../include/common.h"
 #include "../include/exceptions.h"
 #include "../include/edit_distance.h"
-#include "../../dpu/include/CGK.h"
+#include "../include/CGK.h"
 
 void ed_cpu_exe(void* blob, long idx, int tid) {
-    len_t shift; 
+    len_t shift;
     diff_t hdist;
     int i, j;
     io_wrapper_t* data;

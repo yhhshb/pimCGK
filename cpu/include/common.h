@@ -2,7 +2,10 @@
 #define COMMON_H
 
 #include <stdio.h>
-#include "../include/string_utils.h"
+#include "string_utils.h"
+#include "../../common.h"
+
+typedef void (*func_t)(void*, long, int);
 
 typedef struct {
     len_t n; /* number of random sequences (originals) */
@@ -10,6 +13,7 @@ typedef struct {
     len_t bucket_size; /* number of mutations to be tested */
     len_t embedding_trials; /* number of embeddings to be computed for each pair of (original, mutated) */
     len_t nthreads;
+    len_t ndpus;
     uint64_t seed;
     double mutation_probability;
     double indel_fraction;

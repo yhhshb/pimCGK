@@ -8,7 +8,7 @@
 #include "../include/utils.h"
 #include "../include/mutate.h"
 #include "../include/edit_distance.h"
-#include "../../dpu/include/CGK.h"
+#include "../../cpu/include/CGK.h"
 #include "../../bundled/klib/include/ketopt.h"
 
 typedef struct {

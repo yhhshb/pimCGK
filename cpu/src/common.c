@@ -183,6 +183,7 @@ int parse_options(int argc, char **argv, opt_t* opts) {
     opts->bucket_size = 1;
     opts->embedding_trials = 0;
     opts->nthreads = 1;
+    opts->ndpus = 1;
     opts->seed = 42;
     opts->mutation_probability = 0;
     opts->indel_fraction = 0;
@@ -233,7 +234,7 @@ void print_options(FILE* ostrm, opt_t* options) {
     fprintf(ostrm, "bucket size: %u\n", options->bucket_size);
     fprintf(ostrm, "embedding trials: %u\n", options->embedding_trials);
     fprintf(ostrm, "threads: %u\n", options->nthreads);
-    fprintf(ostrm, "seed: %llu\n", options->seed);
+    fprintf(ostrm, "seed: %lu\n", options->seed);
     fprintf(ostrm, "mutation probability: %f\n", options->mutation_probability);
     fprintf(ostrm, "indel fraction: %f\n", options->indel_fraction);
     fprintf(ostrm, "extension probability: %f\n", options->extension_probability);
