@@ -31,8 +31,8 @@ int compute_edit_distance(char* str1, size_t l1, char* str2, size_t l2, diff_t* 
         str2 = ds;
     }
 
-    v0 = malloc((l1 + 1) * sizeof(diff_t));
-    v1 = malloc((l1 + 1) * sizeof(diff_t));
+    v0 = malloc(2 * (l1 + 1) * sizeof(diff_t));
+    v1 = &v0[l1 + 1]; //malloc((l1 + 1) * sizeof(diff_t));
     if (!v0) return MALLOC_ERROR;
     if (!v1) return MALLOC_ERROR;
     for (i = 0; i < l1 + 1; ++i) v0[i] = i;
@@ -46,5 +46,7 @@ int compute_edit_distance(char* str1, size_t l1, char* str2, size_t l2, diff_t* 
         v1 = dummy;
     }
     *distance = v0[l1]; /* after the last swap, the results of v1 are now in v0 */
+    if (v0 < v1) free(v0);
+    else free(v1);
     return OK;
 }

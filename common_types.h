@@ -4,8 +4,8 @@
 #include <inttypes.h>
 #include "string_types.h"
 
-#define BUCKET_CAPACITY (32 << 20) // multiples of 8
-#define BUCKET_SIZES_CAPACITY 8 //(64 << 10)
+#define BUCKET_CAPACITY (40 << 20) // multiples of 8
+#define BUCKET_SIZES_CAPACITY (8 << 20) //(64 << 10)
 #define RESULT_CAPACITY BUCKET_SIZES_CAPACITY
 
 typedef struct {

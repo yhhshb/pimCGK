@@ -8,7 +8,7 @@
 #include "../include/cpu_wrapper.h"
 #include "../include/pim_wrapper.h"
 
-#define ALGOSIZE 2
+#define ALGOSIZE 3
 
 int launch_benchmark_main(int argc, char *argv[]) {
     io_wrapper_t wrap;

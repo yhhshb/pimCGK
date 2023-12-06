@@ -25,6 +25,7 @@ int benchmark_pim(func_t builder, size_t max_bucket_size, io_wrapper_t* wrap, le
     size_t chunk_size;
     struct dpu_set_t dpu_set, dpu_itr;
     uint32_t ndpus, dpu_idx;
+    bool done, fault;
 
     assert(builder);
     assert(wrap);
@@ -56,7 +57,7 @@ int benchmark_pim(func_t builder, size_t max_bucket_size, io_wrapper_t* wrap, le
             DPU_XFER_TO_DPU,
             "bucket",
             0,
-            max_bucket_size,
+            roundup(max_bucket_size, 8),
             DPU_XFER_ASYNC
         ));
         DPU_ASSERT(dpu_sync(dpu_set));
@@ -70,7 +71,7 @@ int benchmark_pim(func_t builder, size_t max_bucket_size, io_wrapper_t* wrap, le
             DPU_XFER_TO_DPU,
             "sizes",
             0,
-            BUCKET_SIZES_CAPACITY,
+            wrap->options.bucket_size * sizeof(len_t),
             DPU_XFER_ASYNC
         ));
         DPU_ASSERT(dpu_sync(dpu_set));
@@ -96,11 +97,20 @@ int benchmark_pim(func_t builder, size_t max_bucket_size, io_wrapper_t* wrap, le
 
         // Do other stuff on the CPU..
 
-        // FIXME how to sync with all DPUs?
+        DPU_ASSERT(dpu_sync(dpu_set));
+        DPU_ASSERT(dpu_status(dpu_set, &done, &fault));
+        if (!done) {
+            fprintf(stderr, "[Error] The DPUs are not done yet, yet we continued\n");
+            return RUNTIME_ERROR;
+        }
+        if (fault) {
+            fprintf(stderr, "[Error] One or more DPUs failed\n");
+            return RUNTIME_ERROR;
+        }
 
         fprintf(stderr, "Retrieving results...");
         DPU_FOREACH(dpu_set, dpu_itr, dpu_idx) {
-            DPU_ASSERT(dpu_prepare_xfer(dpu_itr, &data->v.slice[i * chunk_size + dpu_idx].permutation));
+            DPU_ASSERT(dpu_prepare_xfer(dpu_itr, data->v.slice[i * chunk_size + dpu_idx].permutation));
         }
         DPU_ASSERT(dpu_push_xfer(
             dpu_set,
@@ -113,7 +123,7 @@ int benchmark_pim(func_t builder, size_t max_bucket_size, io_wrapper_t* wrap, le
         DPU_ASSERT(dpu_sync(dpu_set));
         fprintf(stderr, "DONE!\n");
     }
-
+    
     DPU_ASSERT(dpu_free(dpu_set));
     stop = clock();
 

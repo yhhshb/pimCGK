@@ -22,7 +22,8 @@ int bucket_init(opt_t const* const opts, xoshiro256pp_state_t *const state, buck
 
     err = OK;
     if (!err) err = string_create(&buffer, opts->sequence_length);
-    if (!err) err = string_create(&bucket->sequences, opts->sequence_length * opts->bucket_size);
+    if (!err) err = string_create(&bucket->sequences, 0);//opts->sequence_length * opts->bucket_size);
+    if (!err) err = string_reserve(&bucket->sequences, BUCKET_CAPACITY);
     if (!err) err = get_random_string(state, &bucket->sequences, opts->sequence_length);
     // fprintf(stderr, "original:\n%.*s\n", opts->sequence_length, bucket->sequences.payload);
     bucket->sizes = (len_t*)malloc(opts->bucket_size * sizeof(len_t));
@@ -34,6 +35,7 @@ int bucket_init(opt_t const* const opts, xoshiro256pp_state_t *const state, buck
         if (!err) err = string_concat(&bucket->sequences, &buffer);
         // fprintf(stderr, "mutated [%u]:\n%.*s\n", i - 1, buffer.size, buffer.payload);
     }
+    if (!err) string_destroy(&buffer);
     return err;
 }
 
@@ -72,15 +74,18 @@ int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_
 }
 
 int io_destroy(io_t *const io_vector) {
-    int i;
+    int i, err;
+    err = OK;
     for (i = 0; i < io_vector->size; ++i) {
-        bucket_destroy(&io_vector->slice[i].bucket);
+        err = bucket_destroy(&io_vector->slice[i].bucket);
         if (io_vector->slice[i].permutation) {
             free(io_vector->slice[i].permutation);
             io_vector->slice[i].permutation = NULL;
         }
     }
-    return OK;
+    free(io_vector->slice);
+    io_vector->slice = NULL;
+    return err;
 }
 
 typedef struct {
@@ -109,6 +114,8 @@ int aggregate_results(opt_t const * const opts, io_t const * const results, len_
     pairs = (pair_t*) malloc(psize * sizeof(pair_t));
     for (i = 0; i < results->size; ++i) {
         for (j = 0; j < psize; ++j) {
+            assert(results->slice);
+            assert(results->slice[i].permutation);
             pairs[j].idx = j;
             pairs[j].val = results->slice[i].permutation[j];
         }
@@ -120,7 +127,7 @@ int aggregate_results(opt_t const * const opts, io_t const * const results, len_
         }
         fprintf(stderr, "\n");
         */
-
+        
         qsort(pairs, psize, sizeof(pair_t), sort_pair_by_value);
 
         /*
