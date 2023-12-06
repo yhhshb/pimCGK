@@ -1,5 +1,5 @@
-OPTS := --std=c11 -Wno-comment -Wno-long-long -O3 `dpu-pkg-config --cflags --libs dpu`#-pedantic-errors
-DPU_OPTS := --std=c11 -pedantic-errors -O3
+OPTS := --std=c11 -Wno-comment -Wno-long-long -g `dpu-pkg-config --cflags --libs dpu`#-pedantic-errors
+DPU_OPTS := --std=c11 -pedantic-errors -g
 
 BUILD_DIR := build/cpu
 DPU_BUILD_DIR := build/dpu

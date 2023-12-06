@@ -1,13 +1,7 @@
-#ifndef STRING_TYPE_H
-#define STRING_TYPE_H
+#ifndef STRING_IMPL_H
+#define STRING_IMPL_H
 
-typedef unsigned int len_t;
-#define LEN_MAX 0xFFFFFFFF
-typedef struct {
-    char* payload;
-    len_t size;
-    len_t capacity;
-} string_t;
+#include "../../string_types.h"
 
 int string_create(string_t* s, len_t l);
 int string_destroy(string_t* s);

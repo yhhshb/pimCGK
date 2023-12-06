@@ -1,9 +1,12 @@
+#include <time.h>
 #include <assert.h>
 #include "../include/cpu_wrapper.h"
 #include "../include/common.h"
 #include "../include/exceptions.h"
 #include "../include/edit_distance.h"
 #include "../include/CGK.h"
+#include "../include/utils.h"
+#include "../../bundled/klib/include/kthread.h"
 
 void ed_cpu_exe(void* blob, long idx, int tid) {
     len_t shift;
@@ -62,4 +65,23 @@ void cgk_cpu_exe(void* blob, long idx, int tid) {
         }
         myslice->permutation[i - 1] = dmin; /* using permutation to save results, we will sort later */
     }
+}
+
+int benchmark_cpu(func_t builder, io_wrapper_t* wrap, len_t* index, clock_t* time) {
+    clock_t start, stop;
+    int err, i;
+
+    assert(builder);
+    assert(wrap);
+    assert(index);
+    assert(time);
+
+    err = OK;
+    start = clock();
+    // no threadpool because input expected to be large and few threads == low overhead
+    kt_for(wrap->options.nthreads, builder, (void*)wrap, wrap->options.n); 
+    stop = clock();
+    for (i = 0; i < wrap->options.n && !err; ++i) err = wrap->v.slice[i].err;
+    *time = get_timediff(start, stop);
+    return err;
 }

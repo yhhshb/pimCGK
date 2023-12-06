@@ -3,7 +3,7 @@
 #include <stdlib.h>
 // #include <stdio.h>
 #include <string.h>
-#include "../include/string_type.h"
+#include "../include/string_impl.h"
 #include "../include/exceptions.h"
 
 int string_create(string_t* s, len_t l) {

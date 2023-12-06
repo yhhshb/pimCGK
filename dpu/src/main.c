@@ -3,17 +3,26 @@
 #include <seqread.h>
 #include <barrier.h>
 
-#include "../../common.h"
+#include "../../common_types.h"
 
-__mram_noinit char bucket[BUCKET_SIZE];
-__mram_noinit char results[RESULT_SIZE];
+__mram_noinit char bucket[BUCKET_CAPACITY];
+__mram_noinit len_t sizes[BUCKET_SIZES_CAPACITY];
+__mram_noinit len_t size[1];
+__mram_noinit len_t results[RESULT_CAPACITY];
 
 BARRIER_INIT(barrier, NR_TASKLETS)
 
 int main() {
     int i;
+    volatile len_t dummy;
+
     if (!me()) mem_reset();
     barrier_wait(&barrier);
+
+    dummy = bucket[0];
+    dummy = sizes[0];
+    dummy = size[0];
+    dummy = results[0];
 
     barrier_wait(&barrier);
     return 0;

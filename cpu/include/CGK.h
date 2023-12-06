@@ -2,7 +2,7 @@
 #define CGK_H
 
 #include "../../bundled/xoshiro128++/include/xoshiro128++.h"
-#include "string_type.h"
+#include "string_impl.h"
 
 // typedef unsigned int idx_t;
 typedef xoshiro128pp_seed_t seed_t;

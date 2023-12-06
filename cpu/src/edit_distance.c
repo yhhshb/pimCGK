@@ -1,6 +1,5 @@
 #include <assert.h>
 #include <stdlib.h>
-// #include "../../bundled/edlib/include/edlib.h"
 #include "../include/edit_distance.h"
 #include "../include/exceptions.h"
 
@@ -49,17 +48,3 @@ int compute_edit_distance(char* str1, size_t l1, char* str2, size_t l2, diff_t* 
     *distance = v0[l1]; /* after the last swap, the results of v1 are now in v0 */
     return OK;
 }
-
-/*
-int compute_edit_distance(char* str1, size_t l1, char* str2, size_t l2, diff_t* distance) {
-    // EdlibAlignResult res;
-    assert(str1);
-    assert(str2);
-    // res = edlibAlign(str1, l1, str2, l2, edlibDefaultAlignConfig());
-    // if (res.status == EDLIB_STATUS_ERROR) return RUNTIME_ERROR;
-    // *distance = res.editDistance;
-    // edlibFreeAlignResult(res);
-    *distance = levenshtein_n(str1, l1, str2, l2);
-    return OK;
-}
-*/

@@ -5,6 +5,7 @@
 #include "../include/common.h"
 #include "../include/exceptions.h"
 #include "../include/mutate.h"
+#include "../include/string_utils.h"
 #include "../../bundled/klib/include/ketopt.h"
 
 #define TRUE 1
@@ -47,22 +48,25 @@ int bucket_destroy(bucket_t *const bucket) {
     return err;
 }
 
-int io_init(opt_t const * const opts, io_t *const io_vector) {
+int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_len) {
     xoshiro256pp_state_t state;
     int i;
 
     assert(opts);
     assert(io_vector);
+    assert(max_bucket_len);
 
     xoshiro256pp_seed_state(&state, opts->seed);
     io_vector->size = opts->n;
     io_vector->slice = (io_slice_t*)malloc(opts->n * sizeof(io_slice_t));
     if (io_vector->slice == NULL) return MALLOC_ERROR;
+    *max_bucket_len = 0;
     for (i = 0; i < io_vector->size; ++i) {
         bucket_init(opts, &state, &io_vector->slice[i].bucket);
         io_vector->slice[i].permutation = (len_t*)malloc((opts->bucket_size - 1) * sizeof(len_t));
         if (io_vector->slice[i].permutation == NULL) return MALLOC_ERROR;
         io_vector->slice[i].err = OK;
+        *max_bucket_len = *max_bucket_len < io_vector->slice[i].bucket.sequences.size ? io_vector->slice[i].bucket.sequences.size : *max_bucket_len;
     }
     return OK;
 }
@@ -160,11 +164,13 @@ int print_aggregated_results(FILE* ostrm, len_t n, len_t bucket_size, len_t* dis
 
 void print_help() {
     fprintf(stderr, "Options:\n");
+    fprintf(stderr, "\t-x : path to the DPU executable\n");
     fprintf(stderr, "\t-n : number of strings [0]\n");
     fprintf(stderr, "\t-l : length of the strings [0]\n");
-    fprintf(stderr, "\t-b : bucket size (random sequence + its mutations)[1]\n");
+    fprintf(stderr, "\t-b : bucket size (random sequence + its mutations) [1]\n");
     fprintf(stderr, "\t-d : embedding trials for the same pair of sequences [0]\n");
-    fprintf(stderr, "\t-t : number of threads (or DPUs) [1]\n");
+    fprintf(stderr, "\t-t : number of threads [1]\n");
+    fprintf(stderr, "\t-u : number of DPUs [1]\n");
     fprintf(stderr, "\t-s : seed [42]\n");
     fprintf(stderr, "\t-m : overall mutation probability for each trial [0] (0 <= m <= 1)\n");
     fprintf(stderr, "\t-f : indel fraction of the total mutations [0] (0 <= f <= 1)\n");
@@ -184,18 +190,21 @@ int parse_options(int argc, char **argv, opt_t* opts) {
     opts->embedding_trials = 0;
     opts->nthreads = 1;
     opts->ndpus = 1;
+    opts->dpu_binary = NULL;
     opts->seed = 42;
     opts->mutation_probability = 0;
     opts->indel_fraction = 0;
     opts->extension_probability = 0;
     opts->verbose = 0;
 
-    while((c = ketopt(&kopt, argc, argv, 1, "l:n:b:d:t:s:m:f:e:v:h", NULL)) >= 0) {
+    while((c = ketopt(&kopt, argc, argv, 1, "l:n:b:d:t:u:x:s:m:f:e:v:h", NULL)) >= 0) {
         /**/ if (c == 'n') opts->n = strtoul(kopt.arg, NULL, 10);
         else if (c == 'l') opts->sequence_length = strtoul(kopt.arg, NULL, 10);
         else if (c == 'b') opts->bucket_size = strtoul(kopt.arg, NULL, 10);
         else if (c == 'd') opts->embedding_trials = strtoul(kopt.arg, NULL, 10);
         else if (c == 't') opts->nthreads = strtoul(kopt.arg, NULL, 10);
+        else if (c == 'u') opts->ndpus = strtoul(kopt.arg, NULL, 10);
+        else if (c == 'x') opts->dpu_binary = kopt.arg;
         else if (c == 's') opts->seed = strtoul(kopt.arg, NULL, 10);
         else if (c == 'm') opts->mutation_probability = strtod(kopt.arg, NULL);
         else if (c == 'f') opts->indel_fraction = strtod(kopt.arg, NULL);
@@ -221,7 +230,10 @@ int parse_options(int argc, char **argv, opt_t* opts) {
             return ERROR;
         }
     }
-    /* total embeddings = (n * bucket_size * embedding_trials) */
+    if (!opts->dpu_binary) {
+        fprintf(stderr, "Missing DPU executable\n");
+        return ARGUMENT_ERROR;
+    }
     if (opts->verbose > 0) fprintf(stderr, "Total comparisons: %lu\n", (size_t)opts->n * opts->bucket_size * opts->embedding_trials);
     return OK;
 }
@@ -234,6 +246,8 @@ void print_options(FILE* ostrm, opt_t* options) {
     fprintf(ostrm, "bucket size: %u\n", options->bucket_size);
     fprintf(ostrm, "embedding trials: %u\n", options->embedding_trials);
     fprintf(ostrm, "threads: %u\n", options->nthreads);
+    fprintf(ostrm, "DPUs: %u\n", options->ndpus);
+    fprintf(ostrm, "DPU executable: %s\n", options->dpu_binary);
     fprintf(ostrm, "seed: %lu\n", options->seed);
     fprintf(ostrm, "mutation probability: %f\n", options->mutation_probability);
     fprintf(ostrm, "indel fraction: %f\n", options->indel_fraction);
