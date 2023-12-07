@@ -44,4 +44,9 @@ typedef struct {
     io_t v;
 } io_wrapper_t;
 
+typedef struct {
+    len_t size;
+    len_t trials;
+} metadata_t;
+
 #endif

@@ -38,9 +38,9 @@ DPU_OBJ := $(patsubst %.c,$(DPU_BUILD_DIR)/%.o,$(DPU_BASE))
 # $(info OBJ = $(OBJ))
 
 # $(info DPU_INC = $(DPU_INC))
-# $(info DPU_SRC = $(DPU_SRC))
+$(info DPU_SRC = $(DPU_SRC))
 # $(info DPU_BASE = $(DPU_BASE))
-# $(info DPU_OBJ = $(DPU_OBJ))
+$(info DPU_OBJ = $(DPU_OBJ))
 
 vpath %.c $(SRC_DIR)
 # vpath %.c $(DPU_SRC_DIR)

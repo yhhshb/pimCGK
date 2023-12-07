@@ -58,8 +58,6 @@ int cgk_3N_embed_str(char* str, len_t size, embedding_t* embedded, seed_t seed) 
     return OK;
 }
 
-#define REGENERATE_BUFFER 
-
 int cgk_2N_embed_str(char* str, len_t size, embedding_t* embedded, seed_t seed) {
     xoshiro128pp_state_t state;
     xoshiro128pp_t buffer[4];
@@ -100,8 +98,6 @@ int cgk_2N_embed_str(char* str, len_t size, embedding_t* embedded, seed_t seed) 
 
     return OK;
 }
-
-#undef REGENERATE_BUFFER
 
 int cgk_compare_embedded(embedding_t* embedding1, embedding_t* embedding2, len_t* hamming_distance) {
     len_t i;
