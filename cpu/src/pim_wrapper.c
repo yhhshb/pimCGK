@@ -25,6 +25,7 @@ int benchmark_pim(func_t builder, size_t max_bucket_size, io_wrapper_t* wrap, le
     size_t chunk_size;
     struct dpu_set_t dpu_set, dpu_itr;
     uint32_t ndpus, dpu_idx;
+    metadata_t meta;
     bool done, fault;
 
     assert(builder);
@@ -75,17 +76,19 @@ int benchmark_pim(func_t builder, size_t max_bucket_size, io_wrapper_t* wrap, le
             DPU_XFER_ASYNC
         ));
         DPU_ASSERT(dpu_sync(dpu_set));
-
+        
+        meta.size = data->options.bucket_size;
+        meta.trials = data->options.embedding_trials;
         // sending metadata (sizes size = bucket size)...
         DPU_FOREACH(dpu_set, dpu_itr, dpu_idx) {
-            DPU_ASSERT(dpu_prepare_xfer(dpu_itr, &data->options.bucket_size));
+            DPU_ASSERT(dpu_prepare_xfer(dpu_itr, &meta));
         }
         DPU_ASSERT(dpu_push_xfer(
             dpu_set,
             DPU_XFER_TO_DPU,
-            "size",
+            "metadata",
             0,
-            sizeof(data->options.bucket_size),
+            sizeof(meta),
             DPU_XFER_ASYNC
         ));
         DPU_ASSERT(dpu_sync(dpu_set));

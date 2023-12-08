@@ -32,7 +32,7 @@ int launch_benchmark_main(int argc, char *argv[]) {
     if (!err) err = io_init(&wrap.options, &wrap.v, &max_bucket_size);
     if (!err) index = (len_t*) malloc(wrap.options.n * (wrap.options.bucket_size - 1) * sizeof(len_t));
     if (!err && index == NULL) err = MALLOC_ERROR;
-    for (i = 2; i < ALGOSIZE && !err; ++i) {
+    for (i = 1; i < ALGOSIZE && !err; ++i) {
         measurements[i] = 0;
         if (algos[i]) {
             if (!err) {

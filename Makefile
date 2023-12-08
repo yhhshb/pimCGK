@@ -1,5 +1,5 @@
 CPU_CC := $(CC)
-CPU_OPTS := --std=c11 -Wno-comment -Wno-long-long -g `dpu-pkg-config --cflags --libs dpu`#-pedantic-errors
+CPU_OPTS := --std=c11 -Wno-comment -Wno-long-long -O3 `dpu-pkg-config --cflags --libs dpu`#-pedantic-errors
 CPU_MODULES := cpu bundled/klib bundled/xoshiro256++ bundled/xoshiro128++
 CPU_LIBS	:= -lpthread `dpu-pkg-config --cflags --libs dpu`
 CPU_BUILD_DIR := build/cpu
@@ -10,11 +10,11 @@ CPU_INC := $(addprefix -I,$(CPU_INC_DIR))
 CPU_BASE := $(foreach sdir,$(CPU_SRC_DIR),$(notdir $(wildcard $(sdir)/*.c)))
 CPU_OBJ := $(patsubst %.c,$(CPU_BUILD_DIR)/%.o,$(CPU_BASE))
 
-NR_TASKLETS := 11
-STACK_SIZE_DEFAULT := 64
+NR_TASKLETS := 2
+STACK_SIZE_DEFAULT := 1024
 
 DPU_CC := dpu-upmem-dpurte-clang
-DPU_OPTS := --std=c11 -pedantic-errors -g
+DPU_OPTS := -O3 --std=c11 -pedantic-errors -g0
 DPU_MODULES := dpu bundled/fastrange bundled/xoshiro128++
 DPU_LIBS := ""
 DPU_BUILD_DIR := build/dpu
