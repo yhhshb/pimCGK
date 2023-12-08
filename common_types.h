@@ -4,9 +4,15 @@
 #include <inttypes.h>
 #include "string_types.h"
 
-#define BUCKET_CAPACITY (40 << 20) // multiples of 8
-#define BUCKET_SIZES_CAPACITY (8 << 20) //(64 << 10)
+/*Simulator*/
+#define BUCKET_CAPACITY (6 << 20) // multiples of 8
+#define BUCKET_SIZES_CAPACITY (2 << 20)
 #define RESULT_CAPACITY BUCKET_SIZES_CAPACITY
+
+/*Actual Hardware*/
+// #define BUCKET_CAPACITY (32 << 20) // multiples of 8
+// #define BUCKET_SIZES_CAPACITY (8 << 20)
+// #define RESULT_CAPACITY BUCKET_SIZES_CAPACITY
 
 typedef struct {
     len_t n; /* number of random sequences (originals) */
