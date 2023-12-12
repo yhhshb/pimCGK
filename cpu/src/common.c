@@ -31,7 +31,7 @@ int bucket_init(opt_t const* const opts, xoshiro256pp_state_t *const state, buck
     bucket->sizes[0] = opts->sequence_length;
     for (i = 1; i < opts->bucket_size && !err; ++i) {
         err = mutate(state, bucket->sequences.payload, bucket->sizes[0], opts->mutation_probability, opts->indel_fraction, opts->extension_probability, &buffer);
-        bucket->sizes[i] = buffer.size;
+        bucket->sizes[i] = buffer.size + bucket->sizes[i-1];
         if (!err) err = string_concat(&bucket->sequences, &buffer);
         // fprintf(stderr, "mutated [%u]:\n%.*s\n", i - 1, buffer.size, buffer.payload);
     }
@@ -139,6 +139,7 @@ int aggregate_results(opt_t const * const opts, io_t const * const results, len_
         */
 
         for (j = 0; j < psize; ++j) {
+            // fprintf(stderr, "index[%llu] = %llu\n", i * psize + j, pairs[j].idx);
             index[i * psize + j] = pairs[j].idx;
         }
     }
@@ -182,6 +183,8 @@ void print_help() {
     fprintf(stderr, "\t-m : overall mutation probability for each trial [0] (0 <= m <= 1)\n");
     fprintf(stderr, "\t-f : indel fraction of the total mutations [0] (0 <= f <= 1)\n");
     fprintf(stderr, "\t-e : extension probability of each indel [0] (0 <= e <= 1)\n");
+    fprintf(stderr, "\t-v : verbosity level [0]\n");
+    fprintf(stderr, "\t-c : compare CPU and DPU outputs for consistency check\n");
 }
 
 int parse_options(int argc, char **argv, opt_t* opts) {
@@ -203,8 +206,9 @@ int parse_options(int argc, char **argv, opt_t* opts) {
     opts->indel_fraction = 0;
     opts->extension_probability = 0;
     opts->verbose = 0;
+    opts->check = 0;
 
-    while((c = ketopt(&kopt, argc, argv, 1, "l:n:b:d:t:u:x:s:m:f:e:v:h", NULL)) >= 0) {
+    while((c = ketopt(&kopt, argc, argv, 1, "l:n:b:d:t:u:x:s:m:f:e:v:ch", NULL)) >= 0) {
         /**/ if (c == 'n') opts->n = strtoul(kopt.arg, NULL, 10);
         else if (c == 'l') opts->sequence_length = strtoul(kopt.arg, NULL, 10);
         else if (c == 'b') opts->bucket_size = strtoul(kopt.arg, NULL, 10);
@@ -223,6 +227,8 @@ int parse_options(int argc, char **argv, opt_t* opts) {
                 return ERROR;
             }
             opts->verbose = (unsigned char)verbose;
+        } else if (c == 'c') {
+            opts->check = TRUE;
         } else if (c == 'h') {
             print_help();
             return OK;

@@ -37,7 +37,7 @@ void ed_cpu_exe(void* blob, long idx, int tid) {
 }
 
 void cgk_cpu_exe(void* blob, long idx, int tid) {
-    len_t shift, hdist, dmin;
+    len_t shift, hdist, dmin, mlen;
     int i, j;
     io_wrapper_t* data;
     io_slice_t* myslice; 
@@ -49,6 +49,7 @@ void cgk_cpu_exe(void* blob, long idx, int tid) {
 
     for (i = 1; i < data->options.bucket_size; ++i) {
         shift = myslice->bucket.sizes[i - 1];
+        mlen = myslice->bucket.sizes[i] - myslice->bucket.sizes[i-1];
         dmin = LEN_MAX;
         for (j = 0; j < data->options.embedding_trials; ++j) {
             if (!myslice->err) {
@@ -56,7 +57,7 @@ void cgk_cpu_exe(void* blob, long idx, int tid) {
                     myslice->bucket.sequences.payload, 
                     myslice->bucket.sizes[0], 
                     myslice->bucket.sequences.payload + shift, 
-                    myslice->bucket.sizes[i], 
+                    mlen, 
                     j, 
                     &hdist
                 );

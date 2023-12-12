@@ -10,7 +10,7 @@ CPU_INC := $(addprefix -I,$(CPU_INC_DIR))
 CPU_BASE := $(foreach sdir,$(CPU_SRC_DIR),$(notdir $(wildcard $(sdir)/*.c)))
 CPU_OBJ := $(patsubst %.c,$(CPU_BUILD_DIR)/%.o,$(CPU_BASE))
 
-NR_TASKLETS := 2
+NR_TASKLETS := 1
 STACK_SIZE_DEFAULT := 1024
 
 DPU_CC := dpu-upmem-dpurte-clang

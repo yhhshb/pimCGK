@@ -51,7 +51,7 @@ int benchmark_pim(func_t builder, size_t max_bucket_size, io_wrapper_t* wrap, le
         fprintf(stderr, "Loading data to DPUs...");
         // sending sequences...
         DPU_FOREACH(dpu_set, dpu_itr, dpu_idx) {
-            DPU_ASSERT(dpu_prepare_xfer(dpu_itr, &data->v.slice[i * chunk_size + dpu_idx].bucket.sequences));
+            DPU_ASSERT(dpu_prepare_xfer(dpu_itr, data->v.slice[i * chunk_size + dpu_idx].bucket.sequences.payload));
         }
         DPU_ASSERT(dpu_push_xfer(
             dpu_set,
@@ -61,21 +61,24 @@ int benchmark_pim(func_t builder, size_t max_bucket_size, io_wrapper_t* wrap, le
             roundup(max_bucket_size, 8),
             DPU_XFER_ASYNC
         ));
-        DPU_ASSERT(dpu_sync(dpu_set));
+        // DPU_ASSERT(dpu_sync(dpu_set));
 
         // sending sizes...
         DPU_FOREACH(dpu_set, dpu_itr, dpu_idx) {
-            DPU_ASSERT(dpu_prepare_xfer(dpu_itr, &data->v.slice[i * chunk_size + dpu_idx].bucket.sizes));
+            // for (j = 0; j < wrap->options.bucket_size; ++j) {
+            //     fprintf(stderr, "sizes[%llu] = %llu\n", j, data->v.slice[i * chunk_size + dpu_idx].bucket.sizes[j]);
+            // }
+            DPU_ASSERT(dpu_prepare_xfer(dpu_itr, data->v.slice[i * chunk_size + dpu_idx].bucket.sizes));
         }
         DPU_ASSERT(dpu_push_xfer(
             dpu_set,
             DPU_XFER_TO_DPU,
-            "sizes",
+            "cumulative_sizes",
             0,
             wrap->options.bucket_size * sizeof(len_t),
             DPU_XFER_ASYNC
         ));
-        DPU_ASSERT(dpu_sync(dpu_set));
+        // DPU_ASSERT(dpu_sync(dpu_set));
         
         meta.size = data->options.bucket_size;
         meta.trials = data->options.embedding_trials;
@@ -94,12 +97,11 @@ int benchmark_pim(func_t builder, size_t max_bucket_size, io_wrapper_t* wrap, le
         DPU_ASSERT(dpu_sync(dpu_set));
         fprintf(stderr, "DONE!\n");
 
-        fprintf(stderr, "Running DPU programs...");
         DPU_ASSERT(dpu_launch(dpu_set, DPU_ASYNCHRONOUS));
-        fprintf(stderr, "DONE!\n");
 
         // Do other stuff on the CPU..
 
+        fprintf(stderr, "Waiting for DPU programs...");
         DPU_ASSERT(dpu_sync(dpu_set));
         DPU_ASSERT(dpu_status(dpu_set, &done, &fault));
         if (!done) {
@@ -110,6 +112,7 @@ int benchmark_pim(func_t builder, size_t max_bucket_size, io_wrapper_t* wrap, le
             fprintf(stderr, "[Error] One or more DPUs failed\n");
             return RUNTIME_ERROR;
         }
+        fprintf(stderr, "DONE!\n");
 
         fprintf(stderr, "Retrieving results...");
         DPU_FOREACH(dpu_set, dpu_itr, dpu_idx) {
@@ -127,6 +130,11 @@ int benchmark_pim(func_t builder, size_t max_bucket_size, io_wrapper_t* wrap, le
         fprintf(stderr, "DONE!\n");
     }
     
+    /* Logging */
+    // DPU_FOREACH(dpu_set, dpu_itr) {
+    //     dpu_log_read(dpu_itr, stderr);
+    // }
+
     DPU_ASSERT(dpu_free(dpu_set));
     stop = clock();
 

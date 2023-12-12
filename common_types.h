@@ -27,6 +27,7 @@ typedef struct {
     double indel_fraction;
     double extension_probability;
     unsigned char verbose;
+    unsigned char check;
 } opt_t;
 
 typedef struct {
