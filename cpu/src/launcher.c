@@ -53,25 +53,27 @@ int launch_benchmark_main(int argc, char *argv[]) {
     }
     if (!err && wrap.options.check) {
         int ok;
-        FILE *cpu_index, *dpu_index;
+        // FILE *cpu_index, *dpu_index;
 
-        cpu_index = dpu_index = NULL;
+        // cpu_index = dpu_index = NULL;
         ok = 1;
-        cpu_index = fopen("cpu_index.txt", "w");
-        dpu_index = fopen("dpu_index.txt", "w");
+        // cpu_index = fopen("cpu_index.txt", "w");
+        // dpu_index = fopen("dpu_index.txt", "w");
         for (i = 0; i < wrap.options.n * (wrap.options.bucket_size - 1); ++i) {
             if (index[i] != control_index[i]) ok = 0;
-            fprintf(cpu_index, "%llu\n", control_index[i]);
-            fprintf(dpu_index, "%llu\n", index[i]);
+            // fprintf(cpu_index, "%llu\n", control_index[i]);
+            // fprintf(dpu_index, "%llu\n", index[i]);
         }
         if (ok) fprintf(stderr, "Everything is fine\n");
         else fprintf(stderr, "[FAIL] CPU results != DPU results\n");
-        fclose(cpu_index);
-        fclose(dpu_index);
+        // fclose(cpu_index);
+        // fclose(dpu_index);
     }
     if (index) free(index);
     if (control_index) free(control_index);
     if (!err) io_destroy(&wrap.v);
+    print_options_csv(stdout, &wrap.options);
+    fprintf(stdout, ",");
     for (i = 0; i < ALGOSIZE && !err; ++i) {
         fprintf(stdout, "%lu", measurements[i]);
         if (i == ALGOSIZE - 1) fprintf(stdout, "\n");

@@ -10,8 +10,6 @@
 
 #include <stdio.h>
 
-#define SEQREAD_CACHE_SIZE 1024
-
 __mram_noinit char bucket[BUCKET_CAPACITY];
 __mram_noinit len_t cumulative_sizes[BUCKET_SIZES_CAPACITY];
 __mram_noinit metadata_t metadata;

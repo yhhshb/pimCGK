@@ -260,9 +260,24 @@ void print_options(FILE* ostrm, opt_t* options) {
     fprintf(ostrm, "embedding trials: %u\n", options->embedding_trials);
     fprintf(ostrm, "threads: %u\n", options->nthreads);
     fprintf(ostrm, "DPUs: %u\n", options->ndpus);
-    fprintf(ostrm, "DPU executable: %s\n", options->dpu_binary);
-    fprintf(ostrm, "seed: %lu\n", options->seed);
     fprintf(ostrm, "mutation probability: %f\n", options->mutation_probability);
     fprintf(ostrm, "indel fraction: %f\n", options->indel_fraction);
     fprintf(ostrm, "extension probability: %f\n", options->extension_probability);
+    fprintf(ostrm, "seed: %lu\n", options->seed);
+    fprintf(ostrm, "DPU executable: %s\n", options->dpu_binary);
+}
+
+void print_options_csv(FILE* ostrm, opt_t* options) {
+    assert(ostrm);
+    assert(options);
+    fprintf(ostrm, "%u,", options->n);
+    fprintf(ostrm, "%u,", options->sequence_length);
+    fprintf(ostrm, "%u,", options->bucket_size);
+    fprintf(ostrm, "%u,", options->embedding_trials);
+    fprintf(ostrm, "%u,", options->nthreads);
+    fprintf(ostrm, "%u,", options->ndpus);
+    fprintf(ostrm, "%f,", options->mutation_probability);
+    fprintf(ostrm, "%f,", options->indel_fraction);
+    fprintf(ostrm, "%f,", options->extension_probability);
+    fprintf(ostrm, "%lu", options->seed);
 }

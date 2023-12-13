@@ -3,7 +3,7 @@
 
 #include <mram.h>
 
-#define MRAM_ITR_CACHE_SIZE 256
+#define MRAM_ITR_CACHE_SIZE 1024
 #define TRANSFER_ALIGN_MASK 0x07
 
 typedef struct {
@@ -12,8 +12,6 @@ typedef struct {
     __mram_ptr void *mram_index;
 } mram_itr_t
 __attribute__((aligned(8)));
-
-// FIXME deal with 8Bytes-aligned transfers
 
 static inline void mram_itr_init(mram_itr_t* itr, __mram_ptr void* mram_addr) {
     itr->local_index = itr->cache + ((uint64_t)mram_addr & TRANSFER_ALIGN_MASK);
@@ -30,7 +28,8 @@ static inline void mram_itr_advance(mram_itr_t* itr, unsigned int byte_step) {
     itr->mram_index = (__mram_ptr unsigned char*)itr->mram_index + byte_step;
     if (itr->local_index >= (itr->cache + MRAM_ITR_CACHE_SIZE)) {
         mram_read(itr->mram_index, itr->cache, MRAM_ITR_CACHE_SIZE);
-        itr->local_index -= (int)(itr->cache + MRAM_ITR_CACHE_SIZE);
+        // itr->local_index -= (int)(itr->cache + MRAM_ITR_CACHE_SIZE);
+        itr->local_index = itr->cache + ((uint64_t)itr->mram_index & TRANSFER_ALIGN_MASK);
     }
 }
 
