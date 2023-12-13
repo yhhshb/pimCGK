@@ -43,12 +43,12 @@ int launch_benchmark_main(int argc, char *argv[]) {
                 else err = benchmark_cpu(algos[i], &wrap, index, &measurements[i]);
             }
             if (!err) err = aggregate_results(&wrap.options, &wrap.v, index);
+            if (!err && wrap.options.verbose > 1) err = print_aggregated_results(stderr, wrap.options.n, wrap.options.bucket_size, index);
             if (!err && wrap.options.check && algos[i] == cgk_cpu_exe) {
                 control_index = index;
                 index = (len_t*) malloc(wrap.options.n * (wrap.options.bucket_size - 1) * sizeof(len_t));
+                if (index == NULL) err = MALLOC_ERROR;
             }
-            if (!err && index == NULL) err = MALLOC_ERROR;
-            if (!err && wrap.options.verbose > 1) err = print_aggregated_results(stderr, wrap.options.n, wrap.options.bucket_size, index);
         }
     }
     if (!err && wrap.options.check) {
