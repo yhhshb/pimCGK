@@ -32,7 +32,7 @@ int launch_benchmark_main(int argc, char *argv[]) {
         measurements[i] = 0;
     }
     if (!err) err = parse_options(argc, argv, &wrap.options);
-    if (wrap.options.verbose > 1) print_options(stderr, &wrap.options);
+    if (wrap.options.verbose > 0) print_options(stderr, &wrap.options);
     if (!err) err = io_init(&wrap.options, &wrap.v, &max_bucket_size);
     if (!err) index = (len_t*) malloc(wrap.options.n * (wrap.options.bucket_size - 1) * sizeof(len_t));
     if (!err && index == NULL) err = MALLOC_ERROR;
@@ -43,7 +43,7 @@ int launch_benchmark_main(int argc, char *argv[]) {
                 else err = benchmark_cpu(algos[i], &wrap, index, &measurements[i]);
             }
             if (!err) err = aggregate_results(&wrap.options, &wrap.v, index);
-            if (!err && wrap.options.verbose > 1) err = print_aggregated_results(stderr, wrap.options.n, wrap.options.bucket_size, index);
+            if (!err && wrap.options.verbose > 3) err = print_aggregated_results(stderr, wrap.options.n, wrap.options.bucket_size, index);
             if (!err && wrap.options.check && algos[i] == cgk_cpu_exe) {
                 control_index = index;
                 index = (len_t*) malloc(wrap.options.n * (wrap.options.bucket_size - 1) * sizeof(len_t));
@@ -74,7 +74,7 @@ int launch_benchmark_main(int argc, char *argv[]) {
     if (!err) io_destroy(&wrap.v);
     print_options_csv(stdout, &wrap.options);
     fprintf(stdout, ",");
-    for (i = 0; i < ALGOSIZE && !err; ++i) {
+    for (i = 1; i < ALGOSIZE && !err; ++i) {
         fprintf(stdout, "%lu", measurements[i]);
         if (i == ALGOSIZE - 1) fprintf(stdout, "\n");
         else fprintf(stdout, ",");

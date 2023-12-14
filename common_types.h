@@ -5,9 +5,10 @@
 #include "string_types.h"
 
 /*Simulator*/
-#define BUCKET_CAPACITY (6 << 20) // multiples of 8
-#define BUCKET_SIZES_CAPACITY (2 << 20)
+#define MRAM_SIZE (16 << 20)
+#define BUCKET_SIZES_CAPACITY (1 << 20)
 #define RESULT_CAPACITY BUCKET_SIZES_CAPACITY
+#define BUCKET_CAPACITY (MRAM_SIZE - (BUCKET_SIZES_CAPACITY + RESULT_CAPACITY)) // multiples of 8
 
 /*Actual Hardware*/
 // #define BUCKET_CAPACITY (32 << 20) // multiples of 8
