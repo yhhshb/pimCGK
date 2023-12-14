@@ -14,5 +14,6 @@ int print_aggregated_results(FILE *const ostrm, len_t n, len_t bucket_size, len_
 void print_help();
 int parse_options(int argc, char **argv, opt_t* opts);
 void print_options(FILE* ostrm, opt_t* options);
+void print_options_csv(FILE* ostrm, opt_t* options);
 
 #endif
