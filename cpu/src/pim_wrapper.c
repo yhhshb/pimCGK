@@ -49,7 +49,7 @@ int benchmark_pim(func_t builder, size_t max_bucket_size, io_wrapper_t* wrap, le
     for (i = 0; i < nchunks; ++i) {
         uint32_t dpus_to_alloc = data->options.n - i * data->options.ndpus;
         dpus_to_alloc = dpus_to_alloc >= data->options.ndpus ? data->options.ndpus : dpus_to_alloc;
-        DPU_ASSERT(dpu_alloc(dpus_to_alloc, "backend=simulator", &dpu_set));
+        DPU_ASSERT(dpu_alloc(dpus_to_alloc, NULL, &dpu_set)); // "backend=simulator" instead of NULL for explicit simulator use
         DPU_ASSERT(dpu_load(dpu_set, data->options.dpu_binary, NULL));
         DPU_ASSERT(dpu_get_nr_dpus(dpu_set, &ndpus));
         if (wrap->options.verbose > 0) fprintf(stderr, "Allocated %u DPU(s)\n", ndpus);

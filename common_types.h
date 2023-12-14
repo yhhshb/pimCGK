@@ -4,16 +4,10 @@
 #include <inttypes.h>
 #include "string_types.h"
 
-/*Simulator*/
-#define MRAM_SIZE (16 << 20)
-#define BUCKET_SIZES_CAPACITY (1 << 20)
+#define MRAM_SIZE (64 << 20)
+#define BUCKET_SIZES_CAPACITY (1 << 20) // 1MiB of elements of length sizeof(len_t)
 #define RESULT_CAPACITY BUCKET_SIZES_CAPACITY
-#define BUCKET_CAPACITY (MRAM_SIZE - (BUCKET_SIZES_CAPACITY + RESULT_CAPACITY)) // multiples of 8
-
-/*Actual Hardware*/
-// #define BUCKET_CAPACITY (32 << 20) // multiples of 8
-// #define BUCKET_SIZES_CAPACITY (8 << 20)
-// #define RESULT_CAPACITY BUCKET_SIZES_CAPACITY
+#define BUCKET_CAPACITY (MRAM_SIZE - 8*(BUCKET_SIZES_CAPACITY + RESULT_CAPACITY) - 16) // multiples of 8, 16 is for metadata
 
 typedef struct {
     len_t n; /* number of random sequences (originals) */

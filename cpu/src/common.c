@@ -175,7 +175,7 @@ void print_help() {
     fprintf(stderr, "\t-x : path to the DPU executable\n");
     fprintf(stderr, "\t-n : number of strings [0]\n");
     fprintf(stderr, "\t-l : length of the strings [maximum allowed number for the given bucket size]\n");
-    fprintf(stderr, "\t-b : bucket size (random sequence + its mutations) [%lu]\n", BUCKET_SIZES_CAPACITY / sizeof(len_t));
+    fprintf(stderr, "\t-b : bucket size (random sequence + its mutations) [%lu]\n", BUCKET_SIZES_CAPACITY);
     fprintf(stderr, "\t-d : embedding trials for the same pair of sequences [0]\n");
     fprintf(stderr, "\t-t : number of threads [1]\n");
     fprintf(stderr, "\t-u : number of DPUs [1]\n");
@@ -196,7 +196,7 @@ int parse_options(int argc, char **argv, opt_t* opts) {
     kopt = KETOPT_INIT;
     opts->n = 0;
     opts->sequence_length = 0;
-    opts->bucket_size = BUCKET_SIZES_CAPACITY / sizeof(len_t);
+    opts->bucket_size = BUCKET_SIZES_CAPACITY;
     opts->embedding_trials = 0;
     opts->nthreads = 1;
     opts->ndpus = 1;
