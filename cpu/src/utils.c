@@ -4,8 +4,8 @@ size_t absl(long long a) {
     return a >= 0 ? a : -a;
 }
 
-clock_t get_timediff(clock_t start, clock_t stop) {
-    return stop - start;
+size_t get_timediff(struct timespec start, struct timespec stop) {
+    return (stop.tv_sec - start.tv_sec) * 1000 + (stop.tv_nsec - start.tv_nsec) / 1000000L;
 }
 
 size_t roundup(size_t n, size_t unit)

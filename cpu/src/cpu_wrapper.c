@@ -13,21 +13,21 @@ void ed_cpu_exe(void* blob, long idx, int tid) {
     diff_t hdist;
     int i, j;
     io_wrapper_t* data;
-    io_slice_t* myslice;
+    io_bucket_t* myslice;
     
     assert(blob);
 
     data = (io_wrapper_t*)blob;
-    myslice = &data->v.slice[idx];
+    myslice = &data->v.buckets[idx];
 
     for (i = 1; i < data->options.bucket_size; ++i) {
-        shift = myslice->bucket.sizes[i - 1];
+        shift = myslice->sizes[i - 1];
         if (!myslice->err) {
             myslice->err = compute_edit_distance(
-                myslice->bucket.sequences.payload, 
-                myslice->bucket.sizes[0], 
-                myslice->bucket.sequences.payload + shift, 
-                myslice->bucket.sizes[i], 
+                myslice->sequences, 
+                myslice->sizes[0], 
+                myslice->sequences + shift, 
+                myslice->sizes[i], 
                 &hdist
             );
         }
@@ -40,23 +40,23 @@ void cgk_cpu_exe(void* blob, long idx, int tid) {
     len_t shift, hdist, dmin, mlen;
     int i, j;
     io_wrapper_t* data;
-    io_slice_t* myslice; 
+    io_bucket_t* myslice; 
     
     assert(blob);
 
     data = (io_wrapper_t*)blob;
-    myslice = &data->v.slice[idx];
+    myslice = &data->v.buckets[idx];
 
     for (i = 1; i < data->options.bucket_size; ++i) {
-        shift = myslice->bucket.sizes[i - 1];
-        mlen = myslice->bucket.sizes[i] - myslice->bucket.sizes[i-1];
+        shift = myslice->sizes[i - 1];
+        mlen = myslice->sizes[i] - myslice->sizes[i-1];
         dmin = LEN_MAX;
         for (j = 0; j < data->options.embedding_trials; ++j) {
             if (!myslice->err) {
                 myslice->err = cgk_3N_compare_fast( /* use the 3N version since its online implementation is faster */
-                    myslice->bucket.sequences.payload, 
-                    myslice->bucket.sizes[0], 
-                    myslice->bucket.sequences.payload + shift, 
+                    myslice->sequences, 
+                    myslice->sizes[0], 
+                    myslice->sequences + shift, 
                     mlen, 
                     j, 
                     &hdist
@@ -68,8 +68,8 @@ void cgk_cpu_exe(void* blob, long idx, int tid) {
     }
 }
 
-int benchmark_cpu(func_t builder, io_wrapper_t* wrap, len_t* index, clock_t* time) {
-    clock_t start, stop;
+int benchmark_cpu(func_t builder, io_wrapper_t* wrap, len_t* index, size_t* time) {
+    struct timespec start, stop;
     int err, i;
 
     assert(builder);
@@ -78,11 +78,12 @@ int benchmark_cpu(func_t builder, io_wrapper_t* wrap, len_t* index, clock_t* tim
     assert(time);
 
     err = OK;
-    start = clock();
+    if (!err) err = clock_gettime(CLOCK_MONOTONIC, &start);
     // no threadpool because input expected to be large and few threads == low overhead
     kt_for(wrap->options.nthreads, builder, (void*)wrap, wrap->options.n); 
-    stop = clock();
-    for (i = 0; i < wrap->options.n && !err; ++i) err = wrap->v.slice[i].err;
-    *time = get_timediff(start, stop);
+    if (!err) err = clock_gettime(CLOCK_MONOTONIC, &stop);
+    for (i = 0; i < wrap->options.n && !err; ++i) err = wrap->v.buckets[i].err;
+    if (!err) *time = get_timediff(start, stop);
+    else fprintf(stderr, "Error when computing elapsed time\n");
     return err;
 }

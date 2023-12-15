@@ -8,15 +8,15 @@
 #define MASK_LOW32 0x1F /* 32 - 1 = 0x20 - 1 */
 #define BIT_MASK 0x1
 
-static len_t max_len(len_t l1, len_t l2) {
+static size_t max_len(size_t l1, size_t l2) {
     return l1 > l2 ? l1 : l2;
 }
 
-static len_t min_len(len_t l1, len_t l2) {
+static size_t min_len(size_t l1, size_t l2) {
     return l1 < l2 ? l1 : l2;
 }
 
-int cgk_embed_create(len_t embedding_length, embedding_t* embedding) {
+int cgk_embed_create(size_t embedding_length, embedding_t* embedding) {
     assert(embedding);
     embedding->size = embedding_length;
     embedding->payload = (char*) malloc(embedding_length);
@@ -32,10 +32,10 @@ int cgk_embed_destroy(embedding_t* embedding) {
     return OK;
 }
 
-int cgk_3N_embed_str(char* str, len_t size, embedding_t* embedded, seed_t seed) {
+int cgk_3N_embed_str(char* str, size_t size, embedding_t* embedded, seed_t seed) {
     xoshiro128pp_state_t state;
     xoshiro128pp_t buffer[4];
-    len_t i, j, k;
+    size_t i, j, k;
     unsigned char c;
 
     assert(str);
@@ -58,10 +58,10 @@ int cgk_3N_embed_str(char* str, len_t size, embedding_t* embedded, seed_t seed) 
     return OK;
 }
 
-int cgk_2N_embed_str(char* str, len_t size, embedding_t* embedded, seed_t seed) {
+int cgk_2N_embed_str(char* str, size_t size, embedding_t* embedded, seed_t seed) {
     xoshiro128pp_state_t state;
     xoshiro128pp_t buffer[4];
-    len_t i, j, k;
+    size_t i, j, k;
     unsigned char c;
 
     assert(str);
@@ -99,8 +99,8 @@ int cgk_2N_embed_str(char* str, len_t size, embedding_t* embedded, seed_t seed) 
     return OK;
 }
 
-int cgk_compare_embedded(embedding_t* embedding1, embedding_t* embedding2, len_t* hamming_distance) {
-    len_t i;
+int cgk_compare_embedded(embedding_t* embedding1, embedding_t* embedding2, size_t* hamming_distance) {
+    size_t i;
     char c;
 
     assert(embedding1);
@@ -129,10 +129,10 @@ int cgk_compare_embedded(embedding_t* embedding1, embedding_t* embedding2, len_t
     return OK;
 }
 
-int cgk_3N_compare_fast(char* str1, len_t size1, char* str2, len_t size2, len_t seed, len_t* hamming_distance) {
+int cgk_3N_compare_fast(char* str1, size_t size1, char* str2, size_t size2, size_t seed, size_t* hamming_distance) {
     xoshiro128pp_state_t state;
     xoshiro128pp_t buffer[4];
-    len_t emb_size1, emb_size2, i, idx1, idx2, k;
+    size_t emb_size1, emb_size2, i, idx1, idx2, k;
     char c1, c2;
 
     assert(str1);
@@ -174,11 +174,11 @@ typedef enum {GENERATE, GENERATE_AND_SHIFT, DOUBLE_SHIFT, SHIFT} buffer_action_t
 typedef struct {
     xoshiro128pp_state_t rnd_state;
     xoshiro128pp_t buffer[4];
-    len_t idx, r;
+    size_t idx, r;
     unsigned char c, doubling, buffer_action;
 } cgk_2N_state_t;
 
-void cgk_2N_state_init(cgk_2N_state_t* state, len_t seed) {
+void cgk_2N_state_init(cgk_2N_state_t* state, size_t seed) {
     assert(state);
     xoshiro128pp_seed_state(&state->rnd_state, seed);
     state->c = 'N';
@@ -189,7 +189,7 @@ void cgk_2N_state_init(cgk_2N_state_t* state, len_t seed) {
 }
 
 void cgk_2N_state_update(cgk_2N_state_t* state) {
-    len_t k;
+    size_t k;
     assert(state);
     if (state->c != '\0') {
         if (state->doubling) {
@@ -234,7 +234,7 @@ void cgk_2N_state_update(cgk_2N_state_t* state) {
     }
 }
 
-int cgk_2N_compare_fast(char* str1, len_t size1, char* str2, len_t size2, len_t seed, len_t* hamming_distance) {
+int cgk_2N_compare_fast(char* str1, size_t size1, char* str2, size_t size2, size_t seed, size_t* hamming_distance) {
     cgk_2N_state_t s1, s2;
 
     assert(str1);

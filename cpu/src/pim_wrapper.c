@@ -15,11 +15,10 @@ This module
 /*
 Monolithic function dealing with DPU handling
 */
-int benchmark_pim(func_t builder, size_t max_bucket_size, io_wrapper_t* wrap, len_t* index, clock_t* time) {
-    clock_t start, stop;
+int benchmark_pim(func_t builder, size_t max_bucket_size, io_wrapper_t* wrap, len_t* index, size_t* time) {
+    struct timespec start, stop;
     int err, i, j;
     io_wrapper_t* data;
-    io_slice_t* myslice;
     len_t shift;
     len_t hdist;
     size_t nchunks;
@@ -35,12 +34,9 @@ int benchmark_pim(func_t builder, size_t max_bucket_size, io_wrapper_t* wrap, le
 
     err = OK;
     data = (io_wrapper_t*)wrap;
-    // myslice = &data->v.slice[idx];
     
     *time = 0;
-    start = clock();
-
-    
+    if (!err) err = clock_gettime(CLOCK_MONOTONIC, &start);
 
     meta.size = data->options.bucket_size;
     meta.trials = data->options.embedding_trials;
@@ -60,7 +56,7 @@ int benchmark_pim(func_t builder, size_t max_bucket_size, io_wrapper_t* wrap, le
         if (wrap->options.verbose > 0) fprintf(stderr, "Loading data to DPUs...\n");
         if (wrap->options.verbose > 1) fprintf(stderr, "\tSending sequences...");
         DPU_FOREACH(dpu_set, dpu_itr, dpu_idx) {
-            DPU_ASSERT(dpu_prepare_xfer(dpu_itr, data->v.slice[i * wrap->options.ndpus + dpu_idx].bucket.sequences.payload));
+            DPU_ASSERT(dpu_prepare_xfer(dpu_itr, data->v.buckets[i * wrap->options.ndpus + dpu_idx].sequences));
         }
         DPU_ASSERT(dpu_push_xfer(
             dpu_set,
@@ -75,9 +71,9 @@ int benchmark_pim(func_t builder, size_t max_bucket_size, io_wrapper_t* wrap, le
         if (wrap->options.verbose > 1) fprintf(stderr, "DONE\n\tSending sizes...");
         DPU_FOREACH(dpu_set, dpu_itr, dpu_idx) {
             // for (j = 0; j < wrap->options.bucket_size; ++j) {
-            //     fprintf(stderr, "sizes[%llu] = %llu\n", j, data->v.slice[i * wrap->options.ndpus + dpu_idx].bucket.sizes[j]);
+            //     fprintf(stderr, "sizes[%llu] = %llu\n", j, data->v.buckets[i * wrap->options.ndpus + dpu_idx].sizes[j]);
             // }
-            DPU_ASSERT(dpu_prepare_xfer(dpu_itr, data->v.slice[i * wrap->options.ndpus + dpu_idx].bucket.sizes));
+            DPU_ASSERT(dpu_prepare_xfer(dpu_itr, data->v.buckets[i * wrap->options.ndpus + dpu_idx].sizes));
         }
         DPU_ASSERT(dpu_push_xfer(
             dpu_set,
@@ -125,7 +121,7 @@ int benchmark_pim(func_t builder, size_t max_bucket_size, io_wrapper_t* wrap, le
 
         if (wrap->options.verbose > 0) fprintf(stderr, "Retrieving results...");
         DPU_FOREACH(dpu_set, dpu_itr, dpu_idx) {
-            DPU_ASSERT(dpu_prepare_xfer(dpu_itr, data->v.slice[i * wrap->options.ndpus + dpu_idx].permutation));
+            DPU_ASSERT(dpu_prepare_xfer(dpu_itr, data->v.buckets[i * wrap->options.ndpus + dpu_idx].permutation));
         }
         DPU_ASSERT(dpu_push_xfer(
             dpu_set,
@@ -148,8 +144,9 @@ int benchmark_pim(func_t builder, size_t max_bucket_size, io_wrapper_t* wrap, le
         DPU_ASSERT(dpu_free(dpu_set));
     }
     
-    stop = clock();
-    *time += get_timediff(start, stop);
+    if (!err) err = clock_gettime(CLOCK_MONOTONIC, &stop);
+    if (!err) *time += get_timediff(start, stop);
+    else fprintf(stderr, "Error when computing elapsed time\n")
 
     return err;
 }

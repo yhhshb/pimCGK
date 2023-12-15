@@ -22,7 +22,6 @@ RESULTS=$RESULTS_DIR/results.csv
 PIMBENCHMARK=$BUILD_DIR/"pimCGK benchmark"
 DPUSUBROUTINE=$BUILD_DIR/"dpuSubroutine"
 
-
 NSEQ=2556
 NTHREADS=64
 NDPUS=2556
@@ -35,10 +34,10 @@ then
 fi
 
 for D in 1 10 100 1000 10000 ; do
-    for B in 2 100 1000 ; do
-        $PIMBENCHMARK -x $DPUSUBROUTINE -n $NSEQ -b $B -d $D -t $NTHREADS -u $NDPUS -m 0.1 -f 0.5 -e 0.1 >> $RESULTS
+    for B in 2 100 1000 10000 100000; do
+        $PIMBENCHMARK -x $DPUSUBROUTINE -n $NSEQ -b $B -d $D -t $NTHREADS -u $NDPUS -m 0.1 -f 0.5 -e 0.1 -c >> $RESULTS
     done
-    $PIMBENCHMARK -x $DPUSUBROUTINE -n $NSEQ -d $D -t $NTHREADS -u $NDPUS -m 0.1 -f 0.5 -e 0.1 >> $RESULTS
+    $PIMBENCHMARK -x $DPUSUBROUTINE -n $NSEQ -d $D -t $NTHREADS -u $NDPUS -m 0.1 -f 0.5 -e 0.1 -c >> $RESULTS
 done
 
 

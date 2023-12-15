@@ -2,12 +2,14 @@
 #define GLOBAL_COMMON_H
 
 #include <inttypes.h>
-#include "string_types.h"
 
 #define MRAM_SIZE (64 << 20)
 #define BUCKET_SIZES_CAPACITY (1 << 20) // 1MiB of elements of length sizeof(len_t)
 #define RESULT_CAPACITY BUCKET_SIZES_CAPACITY
 #define BUCKET_CAPACITY (MRAM_SIZE - 8*(BUCKET_SIZES_CAPACITY + RESULT_CAPACITY) - 16) // multiples of 8, 16 is for metadata
+
+typedef unsigned long long len_t;
+#define LEN_MAX 0xFFFFFFFF
 
 typedef struct {
     len_t n; /* number of random sequences (originals) */
@@ -26,19 +28,17 @@ typedef struct {
 } opt_t;
 
 typedef struct {
-    string_t sequences; /* single concatenation of all sequences in bucket */
-    len_t* sizes; /* (compressed) vector of string sizes */
-} bucket_t;
-
-typedef struct {
     int err;
-    bucket_t bucket;
+    char* sequences; /* single concatenation of all sequences in bucket */
+    len_t* sizes; /* (compressed) vector of string sizes */
     len_t* permutation;
-} io_slice_t;
+} io_bucket_t;
 
 typedef struct {
-    io_slice_t* slice;
-    len_t size;
+    char* buckets_buffer;
+    len_t* sizes_buffer;
+    len_t* permutation_buffer;
+    io_bucket_t* buckets;
 } io_t;
 
 typedef struct {

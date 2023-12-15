@@ -1,18 +1,46 @@
-#include <assert.h>
+#include <stdlib.h>
 #include <stdio.h>
+#include <assert.h>
 #include "../include/mutate.h"
 #include "../include/exceptions.h"
 #include "../include/constants.h"
 
 typedef enum {SUBSTITUTION, INSERTION, DELETION, IDENTITY} mtype_t;
 
-int mutate(xoshiro256pp_state_t* state, char* str, size_t size, float mut_rate, float indel_fraction, float ext_prob, string_t* mutated) {
-    len_t i, j, indel_len, substitutions, insertions, deletions, total_indel_len;
+char* update_buffer(
+    char* buffer_start,
+    size_t* buffer_length,
+    size_t insertion_offset
+) {
+    if (((*buffer_start) + insertion_offset) >= ((*buffer_start) + *buffer_length)) { /*realloc buffer*/
+        char* new_buf;
+        while(((*buffer_start) + insertion_offset) >= ((*buffer_start) + *buffer_length)) /*make sure the new allocated space covers the new position*/
+            *buffer_length *= 2;
+        new_buf = realloc(*buffer_start, *buffer_length);
+        /* if (new_buf == NULL) free(*buffer_start); let the caller deal with clean-ups */
+        return new_buf;
+    }
+    return buffer_start;
+}
+
+int mutate(
+    xoshiro256pp_state_t* state, 
+    char** buffer_start, 
+    size_t* buffer_length,
+    size_t original_size, 
+    float mut_rate, 
+    float indel_fraction, 
+    float ext_prob,
+    size_t mutated_offset, 
+    size_t* mutated_size
+) {
+    size_t i, j, indel_len, substitutions, insertions, deletions, total_indel_len;
     mtype_t indel_type;
 
     assert(state);
-    assert(str);
-    assert(mutated);
+    assert(buffer_start && *buffer_start);
+    assert(buffer_length);
+    assert(mutated_size);
     assert(mut_rate <= 1 && mut_rate >= 0);
     assert(indel_fraction <= 1 && indel_fraction >= 0);
     assert(ext_prob <= 1 && ext_prob >= 0);
@@ -23,11 +51,11 @@ int mutate(xoshiro256pp_state_t* state, char* str, size_t size, float mut_rate, 
     insertions = 0;
     deletions = 0;
     total_indel_len = 0;
-    mutated->size = 0;
+    *mutated_size = 0;
 
-    for(i = 0; i < size; ++i) {
+    for(i = 0; i < original_size; ++i) {
         char c;
-        c = enc_nuc_table[str[i]];
+        c = enc_nuc_table[(*buffer_start)[i]];
         if (indel_len == 0 && c < 4 && random_probability(state) < mut_rate) {
             if (random_probability(state) >= indel_fraction) { /*substitution*/
                 float r;
@@ -59,7 +87,11 @@ int mutate(xoshiro256pp_state_t* state, char* str, size_t size, float mut_rate, 
                     fprintf(stderr, "Random DNA index should be < 4\n");
                     return RUNTIME_ERROR;
                 }
-                string_push_back(mutated, dec_nuc_table[idx]);
+                // string_push_back(mutated, dec_nuc_table[idx]);
+                *buffer_start = update_buffer(*buffer_start, buffer_length, mutated_offset + *mutated_size);
+                if (*buffer_start == NULL) return MALLOC_ERROR;
+                *((*buffer_start) + mutated_offset + *mutated_size) = dec_nuc_table[idx];
+                ++(*mutated_size);
             }
             indel_len = 0;
             break;
@@ -70,7 +102,11 @@ int mutate(xoshiro256pp_state_t* state, char* str, size_t size, float mut_rate, 
 
         case IDENTITY:
         case SUBSTITUTION:
-            string_push_back(mutated, dec_nuc_table[c]);
+            // string_push_back(mutated, dec_nuc_table[c]);
+            *buffer_start = update_buffer(*buffer_start, buffer_length, mutated_offset + *mutated_size);
+            if (*buffer_start == NULL) return MALLOC_ERROR;
+            *((*buffer_start) + mutated_offset + *mutated_size) = dec_nuc_table[c];
+            ++(*mutated_size);
             break;
         
         default:
@@ -81,5 +117,18 @@ int mutate(xoshiro256pp_state_t* state, char* str, size_t size, float mut_rate, 
         if (indel_len == 0) indel_type = IDENTITY;
     }
 
+    return OK;
+}
+
+int get_random_string(xoshiro256pp_state_t* state, char* s, size_t l) {
+    size_t i, idx;
+    int err;
+    assert(state);
+    assert(s);
+    for (i = 0; i < l; ++i) {
+        idx = random_unsigned_long(state, 4);
+        assert(idx < 4);
+        s[i] = dec_nuc_table[idx];
+    }
     return OK;
 }

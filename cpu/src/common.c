@@ -5,86 +5,96 @@
 #include "../include/common.h"
 #include "../include/exceptions.h"
 #include "../include/mutate.h"
-#include "../include/string_utils.h"
 #include "../../bundled/klib/include/ketopt.h"
 
 #define TRUE 1
 #define FALSE 0
 
-int bucket_init(opt_t const* const opts, xoshiro256pp_state_t *const state, bucket_t* bucket) {
-    string_t buffer;
-    len_t i;
-    int err;
-
-    assert(opts);
-    assert(state);
-    assert(bucket);
-
-    err = OK;
-    if (!err) err = string_create(&buffer, opts->sequence_length);
-    if (!err) err = string_create(&bucket->sequences, 0);//opts->sequence_length * opts->bucket_size);
-    if (!err) err = string_reserve(&bucket->sequences, BUCKET_CAPACITY);
-    if (!err) err = get_random_string(state, &bucket->sequences, opts->sequence_length);
-    // fprintf(stderr, "original:\n%.*s\n", opts->sequence_length, bucket->sequences.payload);
-    bucket->sizes = (len_t*)malloc(opts->bucket_size * sizeof(len_t));
-    if (bucket->sizes == NULL) err = MALLOC_ERROR;
-    bucket->sizes[0] = opts->sequence_length;
-    for (i = 1; i < opts->bucket_size && !err; ++i) {
-        err = mutate(state, bucket->sequences.payload, bucket->sizes[0], opts->mutation_probability, opts->indel_fraction, opts->extension_probability, &buffer);
-        bucket->sizes[i] = buffer.size + bucket->sizes[i-1];
-        if (!err) err = string_concat(&bucket->sequences, &buffer);
-        // fprintf(stderr, "mutated [%u]:\n%.*s\n", i - 1, buffer.size, buffer.payload);
-    }
-    if (!err) string_destroy(&buffer);
-    return err;
-}
-
-int bucket_destroy(bucket_t *const bucket) {
-    int err;
-    err = OK;
-    err = string_destroy(&bucket->sequences);
-    if (bucket->sizes) {
-        free(bucket->sizes);
-        bucket->sizes = NULL;
-    }
-    return err;
-}
-
 int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_len) {
     xoshiro256pp_state_t state;
-    int i;
+    size_t buffer_size, mutated_start, mutated_length;
+    len_t i, j;
+    int err;
 
     assert(opts);
     assert(io_vector);
     assert(max_bucket_len);
 
-    xoshiro256pp_seed_state(&state, opts->seed);
-    io_vector->size = opts->n;
-    io_vector->slice = (io_slice_t*)malloc(opts->n * sizeof(io_slice_t));
-    if (io_vector->slice == NULL) return MALLOC_ERROR;
+    err = OK;
+    buffer_size = opts->n * opts->bucket_size * opts->sequence_length;
+    io_vector->buckets_buffer = (char*)malloc(buffer_size);
+    if (io_vector->buckets_buffer == NULL) return MALLOC_ERROR;
+    io_vector->sizes_buffer = (len_t*)malloc(opts->bucket_size * opts->n);
+    if (io_vector->sizes_buffer == NULL) return MALLOC_ERROR;
+    io_vector->permutation_buffer = (len_t*)malloc((opts->bucket_size - 1) * sizeof(len_t) * opts->n);
+    if (io_vector->permutation_buffer == NULL) return MALLOC_ERROR;
+    io_vector->buckets = (io_bucket_t*)malloc(opts->n * sizeof(io_bucket_t));
+    if (io_vector->buckets == NULL) return MALLOC_ERROR;
+
     *max_bucket_len = 0;
-    for (i = 0; i < io_vector->size; ++i) {
-        bucket_init(opts, &state, &io_vector->slice[i].bucket);
-        io_vector->slice[i].permutation = (len_t*)malloc((opts->bucket_size - 1) * sizeof(len_t));
-        if (io_vector->slice[i].permutation == NULL) return MALLOC_ERROR;
-        io_vector->slice[i].err = OK;
-        *max_bucket_len = *max_bucket_len < io_vector->slice[i].bucket.sequences.size ? io_vector->slice[i].bucket.sequences.size : *max_bucket_len;
+    mutated_start = 0;
+    xoshiro256pp_seed_state(&state, opts->seed);
+    for (i = 0; !err && i < opts->n; ++i) {
+        io_vector->buckets[i].err = OK;
+        io_vector->buckets[i].permutation = &io_vector->permutation_buffer[(opts->bucket_size - 1) * sizeof(len_t) * i];
+        io_vector->buckets[i].sizes = &io_vector->sizes_buffer[i * opts->bucket_size];
+        io_vector->buckets_buffer = update_buffer(io_vector->buckets_buffer, &buffer_size, mutated_start + opts->sequence_length);
+        if (io_vector->buckets_buffer == NULL) {
+            free(io_vector->permutation_buffer);
+            free(io_vector->sizes_buffer);
+            free(io_vector->buckets);
+            return MALLOC_ERROR;
+        }
+        err = get_random_string(&state, io_vector->buckets_buffer + mutated_start, opts->sequence_length);
+        io_vector->buckets[i].sizes[0] = opts->sequence_length;
+        *max_bucket_len = opts->sequence_length;
+        mutated_start += opts->bucket_size;
+        for (j = i; !err && j < opts->bucket_size; ++j) {
+            err = mutate(
+                &state, 
+                &io_vector->buckets[i].sequences, 
+                buffer_size, 
+                io_vector->buckets[i].sizes[0], 
+                opts->mutation_probability, 
+                opts->indel_fraction, 
+                opts->extension_probability,
+                mutated_start,
+                &mutated_length
+            );
+            io_vector->buckets[i].sizes[j] = io_vector->buckets[i].sizes[j-1] + mutated_length;
+            mutated_start += mutated_length;
+            if (*max_bucket_len < mutated_length) *max_bucket_len = mutated_length;
+        }
+        // bucket_init(opts, &state, &io_vector->slices[i].bucket);
+        // *max_bucket_len = *max_bucket_len < io_vector->slices[i].bucket.sequences.size ? io_vector->slices[i].bucket.sequences.size : *max_bucket_len;
     }
-    return OK;
+    mutated_start = 0;
+    for (i = 0; !err && i < opts->n; ++i) {
+        io_vector->buckets[i].sequences = io_vector->buckets_buffer[mutated_start];
+        if (opts->bucket_size) mutated_start += io_vector->buckets[i].sizes[opts->bucket_size - 1];
+    }
+    return err;
 }
 
 int io_destroy(io_t *const io_vector) {
-    int i, err;
+    int err;
+    assert(io_vector);
     err = OK;
-    for (i = 0; i < io_vector->size; ++i) {
-        err = bucket_destroy(&io_vector->slice[i].bucket);
-        if (io_vector->slice[i].permutation) {
-            free(io_vector->slice[i].permutation);
-            io_vector->slice[i].permutation = NULL;
-        }
-    }
-    free(io_vector->slice);
-    io_vector->slice = NULL;
+    // for (i = 0; i < io_vector->size; ++i) {
+    //     err = bucket_destroy(&io_vector->slices[i].bucket);
+    //     if (io_vector->slices[i].permutation) {
+    //         free(io_vector->slices[i].permutation);
+    //         io_vector->slices[i].permutation = NULL;
+    //     }
+    // }
+    free(io_vector->buckets_buffer);
+    free(io_vector->sizes_buffer);
+    free(io_vector->permutation_buffer);
+    free(io_vector->buckets);
+    io_vector->buckets_buffer = NULL;
+    io_vector->sizes_buffer = NULL;
+    io_vector->permutation_buffer = NULL;
+    io_vector->buckets = NULL;
     return err;
 }
 
@@ -112,12 +122,12 @@ int aggregate_results(opt_t const * const opts, io_t const * const results, len_
 
     psize = opts->bucket_size - 1;
     pairs = (pair_t*) malloc(psize * sizeof(pair_t));
-    for (i = 0; i < results->size; ++i) {
+    for (i = 0; i < opts->n; ++i) {
         for (j = 0; j < psize; ++j) {
-            assert(results->slice);
-            assert(results->slice[i].permutation);
+            assert(results->buckets);
+            assert(results->buckets[i].permutation);
             pairs[j].idx = j;
-            pairs[j].val = results->slice[i].permutation[j];
+            pairs[j].val = results->buckets[i].permutation[j];
         }
 
         /*
@@ -284,3 +294,44 @@ void print_options_csv(FILE* ostrm, opt_t* options) {
     fprintf(ostrm, "%f,", options->extension_probability);
     fprintf(ostrm, "%lu", options->seed);
 }
+
+/*
+int bucket_init(opt_t const* const opts, xoshiro256pp_state_t *const state, bucket_t* bucket) {
+    string_t buffer;
+    len_t i;
+    int err;
+
+    assert(opts);
+    assert(state);
+    assert(bucket);
+
+    err = OK;
+    if (!err) err = string_create(&buffer, opts->sequence_length);
+    if (!err) err = string_create(&bucket->sequences, 0);
+    if (!err) err = string_reserve(&bucket->sequences, BUCKET_CAPACITY);
+    if (!err) err = get_random_string(state, &bucket->sequences, opts->sequence_length);
+    // fprintf(stderr, "original:\n%.*s\n", opts->sequence_length, bucket->sequences.payload);
+    bucket->sizes = (len_t*)malloc(opts->bucket_size * sizeof(len_t));
+    if (bucket->sizes == NULL) err = MALLOC_ERROR;
+    bucket->sizes[0] = opts->sequence_length;
+    for (i = 1; i < opts->bucket_size && !err; ++i) {
+        err = mutate(state, bucket->sequences.payload, bucket->sizes[0], opts->mutation_probability, opts->indel_fraction, opts->extension_probability, &buffer);
+        bucket->sizes[i] = buffer.size + bucket->sizes[i-1];
+        if (!err) err = string_concat(&bucket->sequences, &buffer);
+        // fprintf(stderr, "mutated [%u]:\n%.*s\n", i - 1, buffer.size, buffer.payload);
+    }
+    if (!err) string_destroy(&buffer);
+    return err;
+}
+
+int bucket_destroy(bucket_t *const bucket) {
+    int err;
+    err = OK;
+    err = string_destroy(&bucket->sequences);
+    if (bucket->sizes) {
+        free(bucket->sizes);
+        bucket->sizes = NULL;
+    }
+    return err;
+}
+*/
