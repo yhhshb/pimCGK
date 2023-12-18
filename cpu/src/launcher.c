@@ -1,5 +1,5 @@
 #include <stdlib.h>
-#include <time.h>
+#include <stdio.h>
 #include <assert.h>
 #include "../include/launcher.h"
 #include "../include/common.h"
@@ -16,7 +16,6 @@ int launch_benchmark_main(int argc, char *argv[]) {
     size_t max_bucket_size;
     size_t measurements[ALGOSIZE];
     func_t algos[ALGOSIZE];
-    // void* pool;
     int err, i;
 
     assert(argv);

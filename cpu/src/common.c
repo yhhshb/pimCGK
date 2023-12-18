@@ -24,9 +24,9 @@ int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_
     buffer_size = opts->n * opts->bucket_size * opts->sequence_length;
     io_vector->buckets_buffer = (char*)malloc(buffer_size);
     if (io_vector->buckets_buffer == NULL) return MALLOC_ERROR;
-    io_vector->sizes_buffer = (len_t*)malloc(opts->bucket_size * opts->n);
+    io_vector->sizes_buffer = (len_t*)malloc(opts->bucket_size * opts->n * sizeof(len_t));
     if (io_vector->sizes_buffer == NULL) return MALLOC_ERROR;
-    io_vector->permutation_buffer = (len_t*)malloc((opts->bucket_size - 1) * sizeof(len_t) * opts->n);
+    io_vector->permutation_buffer = (len_t*)malloc((opts->bucket_size - 1) * opts->n * sizeof(len_t));
     if (io_vector->permutation_buffer == NULL) return MALLOC_ERROR;
     io_vector->buckets = (io_bucket_t*)malloc(opts->n * sizeof(io_bucket_t));
     if (io_vector->buckets == NULL) return MALLOC_ERROR;
@@ -47,13 +47,12 @@ int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_
         }
         err = get_random_string(&state, io_vector->buckets_buffer + mutated_start, opts->sequence_length);
         io_vector->buckets[i].sizes[0] = opts->sequence_length;
-        *max_bucket_len = opts->sequence_length;
-        mutated_start += opts->bucket_size;
-        for (j = i; !err && j < opts->bucket_size; ++j) {
+        mutated_start = opts->sequence_length;
+        for (j = 1; !err && j < opts->bucket_size; ++j) {
             err = mutate(
                 &state, 
-                &io_vector->buckets[i].sequences, 
-                buffer_size, 
+                &io_vector->buckets_buffer, 
+                &buffer_size, 
                 io_vector->buckets[i].sizes[0], 
                 opts->mutation_probability, 
                 opts->indel_fraction, 
@@ -63,14 +62,12 @@ int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_
             );
             io_vector->buckets[i].sizes[j] = io_vector->buckets[i].sizes[j-1] + mutated_length;
             mutated_start += mutated_length;
-            if (*max_bucket_len < mutated_length) *max_bucket_len = mutated_length;
         }
-        // bucket_init(opts, &state, &io_vector->slices[i].bucket);
-        // *max_bucket_len = *max_bucket_len < io_vector->slices[i].bucket.sequences.size ? io_vector->slices[i].bucket.sequences.size : *max_bucket_len;
+        if (*max_bucket_len < mutated_start) *max_bucket_len = mutated_start;
     }
     mutated_start = 0;
     for (i = 0; !err && i < opts->n; ++i) {
-        io_vector->buckets[i].sequences = io_vector->buckets_buffer[mutated_start];
+        io_vector->buckets[i].sequences = &io_vector->buckets_buffer[mutated_start];
         if (opts->bucket_size) mutated_start += io_vector->buckets[i].sizes[opts->bucket_size - 1];
     }
     return err;
@@ -130,26 +127,26 @@ int aggregate_results(opt_t const * const opts, io_t const * const results, len_
             pairs[j].val = results->buckets[i].permutation[j];
         }
 
-        /*
-        fprintf(stderr, "Before sorting:\n");
-        for (j = 0; j < psize; ++j) {
-            fprintf(stderr, "(%u, %u), ", pairs[j].idx, pairs[j].val);
+        if (opts->verbose > 2) {
+            fprintf(stderr, "Before sorting:\n");
+            for (j = 0; j < psize; ++j) {
+                fprintf(stderr, "(%llu, %llu), ", pairs[j].idx, pairs[j].val);
+            }
+            fprintf(stderr, "\n");
         }
-        fprintf(stderr, "\n");
-        */
         
         qsort(pairs, psize, sizeof(pair_t), sort_pair_by_value);
 
-        /*
-        fprintf(stderr, "After sorting:\n");
-        for (j = 0; j < psize; ++j) {
-            fprintf(stderr, "(%u, %u), ", pairs[j].idx, pairs[j].val);
+        if (opts->verbose > 2) {
+            fprintf(stderr, "After sorting:\n");
+            for (j = 0; j < psize; ++j) {
+                fprintf(stderr, "(%llu, %llu), ", pairs[j].idx, pairs[j].val);
+            }
+            fprintf(stderr, "\n");
         }
-        fprintf(stderr, "\n");
-        */
 
         for (j = 0; j < psize; ++j) {
-            // fprintf(stderr, "index[%llu] = %llu\n", i * psize + j, pairs[j].idx);
+            if (opts->verbose > 2) fprintf(stderr, "index[%lu] = %llu\n", psize * i + j, pairs[j].idx);
             index[i * psize + j] = pairs[j].idx;
         }
     }
@@ -171,7 +168,7 @@ int print_aggregated_results(FILE* ostrm, len_t n, len_t bucket_size, len_t* dis
     for (i = 0; i < n; ++i) {
         fprintf(ostrm, "[");
         for (j = 0; j < psize; ++j) {
-            fprintf(ostrm, "%u", distances[i * psize + j]);
+            fprintf(ostrm, "%llu", distances[i * psize + j]);
             if (j != psize - 1) fprintf(ostrm, ", ");
         }
         fprintf(ostrm, "]\n");
@@ -185,7 +182,7 @@ void print_help() {
     fprintf(stderr, "\t-x : path to the DPU executable\n");
     fprintf(stderr, "\t-n : number of strings [0]\n");
     fprintf(stderr, "\t-l : length of the strings [maximum allowed number for the given bucket size]\n");
-    fprintf(stderr, "\t-b : bucket size (random sequence + its mutations) [%lu]\n", BUCKET_SIZES_CAPACITY);
+    fprintf(stderr, "\t-b : bucket size (random sequence + its mutations) [%u]\n", BUCKET_SIZES_CAPACITY);
     fprintf(stderr, "\t-d : embedding trials for the same pair of sequences [0]\n");
     fprintf(stderr, "\t-t : number of threads [1]\n");
     fprintf(stderr, "\t-u : number of DPUs [1]\n");
@@ -260,19 +257,23 @@ int parse_options(int argc, char **argv, opt_t* opts) {
     if (opts->bucket_size && opts->sequence_length == 0) {
         opts->sequence_length = BUCKET_CAPACITY / opts->bucket_size;
     }
-    if (opts->verbose > 0) fprintf(stderr, "Total comparisons: %lu\n", (size_t)opts->n * opts->bucket_size * opts->embedding_trials);
+    if (opts->bucket_size * opts->sequence_length >= BUCKET_CAPACITY) {
+        fprintf(stderr, "Sequences won't fit inside buckets for the specified parameters (decrease either -b or -l)\n");
+        return ARGUMENT_ERROR;
+    }
+    if (opts->verbose > 0) fprintf(stderr, "Total comparisons: %llu\n", (size_t)opts->n * opts->bucket_size * opts->embedding_trials);
     return OK;
 }
 
 void print_options(FILE* ostrm, opt_t* options) {
     assert(ostrm);
     assert(options);
-    fprintf(ostrm, "number of sequences: %u\n", options->n);
-    fprintf(ostrm, "sequence length: %u\n", options->sequence_length);
-    fprintf(ostrm, "bucket size: %u\n", options->bucket_size);
-    fprintf(ostrm, "embedding trials: %u\n", options->embedding_trials);
-    fprintf(ostrm, "threads: %u\n", options->nthreads);
-    fprintf(ostrm, "DPUs: %u\n", options->ndpus);
+    fprintf(ostrm, "number of sequences: %llu\n", options->n);
+    fprintf(ostrm, "sequence length: %llu\n", options->sequence_length);
+    fprintf(ostrm, "bucket size: %llu\n", options->bucket_size);
+    fprintf(ostrm, "embedding trials: %llu\n", options->embedding_trials);
+    fprintf(ostrm, "threads: %llu\n", options->nthreads);
+    fprintf(ostrm, "DPUs: %llu\n", options->ndpus);
     fprintf(ostrm, "mutation probability: %f\n", options->mutation_probability);
     fprintf(ostrm, "indel fraction: %f\n", options->indel_fraction);
     fprintf(ostrm, "extension probability: %f\n", options->extension_probability);
@@ -283,12 +284,12 @@ void print_options(FILE* ostrm, opt_t* options) {
 void print_options_csv(FILE* ostrm, opt_t* options) {
     assert(ostrm);
     assert(options);
-    fprintf(ostrm, "%u,", options->n);
-    fprintf(ostrm, "%u,", options->sequence_length);
-    fprintf(ostrm, "%u,", options->bucket_size);
-    fprintf(ostrm, "%u,", options->embedding_trials);
-    fprintf(ostrm, "%u,", options->nthreads);
-    fprintf(ostrm, "%u,", options->ndpus);
+    fprintf(ostrm, "%llu,", options->n);
+    fprintf(ostrm, "%llu,", options->sequence_length);
+    fprintf(ostrm, "%llu,", options->bucket_size);
+    fprintf(ostrm, "%llu,", options->embedding_trials);
+    fprintf(ostrm, "%llu,", options->nthreads);
+    fprintf(ostrm, "%llu,", options->ndpus);
     fprintf(ostrm, "%f,", options->mutation_probability);
     fprintf(ostrm, "%f,", options->indel_fraction);
     fprintf(ostrm, "%f,", options->extension_probability);

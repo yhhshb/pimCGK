@@ -1,6 +1,8 @@
-#include <assert.h>
+#define _POSIX_C_SOURCE 199309L
 #include <time.h>
+#undef _POSIX_C_SOURCE
 #include <dpu.h>
+#include <assert.h>
 
 #include "../include/pim_wrapper.h"
 #include "../include/exceptions.h"
@@ -146,7 +148,7 @@ int benchmark_pim(func_t builder, size_t max_bucket_size, io_wrapper_t* wrap, le
     
     if (!err) err = clock_gettime(CLOCK_MONOTONIC, &stop);
     if (!err) *time += get_timediff(start, stop);
-    else fprintf(stderr, "Error when computing elapsed time\n")
+    else fprintf(stderr, "Error when computing elapsed time\n");
 
     return err;
 }

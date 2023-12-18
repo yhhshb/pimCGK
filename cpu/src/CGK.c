@@ -1,9 +1,10 @@
 #include <assert.h>
-#include <stdio.h>
 #include <stdlib.h>
 
 #include "../include/exceptions.h"
 #include "../include/CGK.h"
+
+// #include <stdio.h>
 
 #define MASK_LOW32 0x1F /* 32 - 1 = 0x20 - 1 */
 #define BIT_MASK 0x1
@@ -138,13 +139,17 @@ int cgk_3N_compare_fast(char* str1, size_t size1, char* str2, size_t size2, size
     assert(str1);
     assert(str2);
     assert(hamming_distance);
+    // fprintf(stderr, "%.*s\n%.*s\n (%llu vs %llu)\n", size1, str1, size2, str2, size1, size2);
 
     *hamming_distance = 0;
     emb_size1 = (size1 << 1) + size1;
     emb_size2 = (size2 << 1) + size2;
 
-    i = idx1 = idx2 = 0;
-    c1 = c2 = 'N';
+    i = 0;
+    idx1 = 0;
+    idx2 = 0;
+    c1 = 'N';
+    c2 = 'N'; // otherwise valgrind says c2 is uninitialized
     xoshiro128pp_seed_state(&state, seed);
     while(c1 != '\0' || c2 != '\0') {
         if (!(i & MASK_LOW32)) {

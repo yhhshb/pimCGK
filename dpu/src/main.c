@@ -60,15 +60,15 @@ int main() {
             emb_size2 = (size2[0] << 1) + size2[0]; // compute embedding length for mutated sequence
             mram_itr_init(&itr1, (__mram_ptr void*)&bucket[0]);
             mram_itr_init(&itr2, (__mram_ptr void*)&bucket[size2[1] - size2[0]]); // get stating position of mutated sequence
-            if (seed == 0) {
-                // printf("itr1:\n");
-                // print_buffer(itr1.cache, MRAM_ITR_CACHE_SIZE);
-                // printf("\n");
-                // printf("itr2:\n");
-                // print_buffer(itr2.cache, MRAM_ITR_CACHE_SIZE);
-                // printf("\n");
-                // printf("bucket shift = %llu\n", size2[1] - size2[0]);
-            }
+            // if (seed == 0) {
+            //     printf("itr1:\n");
+            //     print_buffer(itr1.cache, MRAM_ITR_CACHE_SIZE);
+            //     printf("\n");
+            //     printf("itr2:\n");
+            //     print_buffer(itr2.cache, MRAM_ITR_CACHE_SIZE);
+            //     printf("\n");
+            //     printf("bucket shift = %llu\n", size2[1] - size2[0]);
+            // }
 
             hamming_distance = 0;
             i = 0;

@@ -12,11 +12,11 @@ char* update_buffer(
     size_t* buffer_length,
     size_t insertion_offset
 ) {
-    if (((*buffer_start) + insertion_offset) >= ((*buffer_start) + *buffer_length)) { /*realloc buffer*/
+    if (insertion_offset >= *buffer_length) { /*realloc buffer*/
         char* new_buf;
-        while(((*buffer_start) + insertion_offset) >= ((*buffer_start) + *buffer_length)) /*make sure the new allocated space covers the new position*/
+        while(insertion_offset >= *buffer_length) /*make sure the new allocated space covers the new position*/
             *buffer_length *= 2;
-        new_buf = realloc(*buffer_start, *buffer_length);
+        new_buf = (char*)realloc(buffer_start, *buffer_length);
         /* if (new_buf == NULL) free(*buffer_start); let the caller deal with clean-ups */
         return new_buf;
     }

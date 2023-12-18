@@ -1,4 +1,6 @@
+#define _POSIX_C_SOURCE 199309L
 #include <time.h>
+#undef _POSIX_C_SOURCE
 #include <assert.h>
 #include "../include/cpu_wrapper.h"
 #include "../include/common.h"
@@ -37,7 +39,8 @@ void ed_cpu_exe(void* blob, long idx, int tid) {
 }
 
 void cgk_cpu_exe(void* blob, long idx, int tid) {
-    len_t shift, hdist, dmin, mlen;
+    len_t shift, dmin, mlen;
+    size_t hdist;
     int i, j;
     io_wrapper_t* data;
     io_bucket_t* myslice; 

@@ -1,7 +1,10 @@
+#define _POSIX_C_SOURCE 199309L
+#include <time.h>
+#undef _POSIX_C_SOURCE
+#include <limits.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <assert.h>
-#include <time.h>
 #include "../include/tests.h"
 #include "../include/exceptions.h"
 #include "../include/utils.h"
@@ -58,7 +61,7 @@ int tests_main(int argc, char **argv) {
     fprintf(stdout, "ED,ED time,3N min,3N avg,3N max,3N time,3N (online) time,3N distorsion,3N significant %%,2N min,2N avg,2N max,2N time,2N (online) time,2N distorsion,2N significant %%\n");
     for (i = 0; i < opts.mutation_trials && !err; ++i) {
         size_t max_len;
-        if (!err) err = mutate(&state, &original, max_len, opts.sequence_length, opts.mutation_probability, opts.indel_fraction, opts.extension_probability, opts.sequence_length, &mutated_length);
+        if (!err) err = mutate(&state, &original, &max_len, opts.sequence_length, opts.mutation_probability, opts.indel_fraction, opts.extension_probability, opts.sequence_length, &mutated_length);
         mutated = original + opts.sequence_length;
         if (!err) err = clock_gettime(CLOCK_MONOTONIC, &start);
         if (!err) err = compute_edit_distance(original, original_length, mutated, mutated_length, &edit_distance);
@@ -70,7 +73,7 @@ int tests_main(int argc, char **argv) {
         /* 144 is the constant c from the paper: P[H_d(emb(x), emb(y)) < c * E_d(x, y)] >= 1 - 12/sqrt(c) - O(1/n)*/
         if (!err) err = multiple_embeddings(edit_distance, original, original_length, mutated, mutated_length, opts.embedding_trials, 144, &multiple_stats);
         if (!err) {
-            fprintf(stdout, "%lu,%lu,%u,%.2f,%u,%lu,%lu,%.2f,%.2f,%u,%.2f,%u,%lu,%lu,%.2f,%.2f\n", 
+            fprintf(stdout, "%lu,%lu,%lu,%.2f,%lu,%lu,%lu,%.2f,%.2f,%lu,%.2f,%lu,%lu,%lu,%.2f,%.2f\n", 
                 edit_distance, 
                 ed_time,
                 multiple_stats.min3N, 
@@ -131,6 +134,8 @@ int multiple_embeddings(size_t true_ed, char* original, size_t original_length, 
     if (!err) err = cgk_embed_create(2*mutated_length, &memb2);
     // fprintf(stderr, "%.*s\n", original_length, original);
     // fprintf(stderr, "%.*s\n", mutated_length, mutated);
+    assert(original_length < INT_MAX);
+    assert(mutated_length < INT_MAX);
     for(i = 0; i < trials; ++i) {
         /*-- 3N embedding*/
         if (!err) err = clock_gettime(CLOCK_MONOTONIC, &start);
@@ -141,10 +146,12 @@ int multiple_embeddings(size_t true_ed, char* original, size_t original_length, 
         stats->time3N += get_timediff(start, stop);
         if (!err && true_ed == 0 && hdist3 != 0) {
             fprintf(stderr, "Error: CGK 3N gives different embeddings for equal sequences\n");
-            fprintf(stderr, "%.*s of size: %u\n", original_length, original, original_length);
-            fprintf(stderr, "%.*s of size: %u\n", mutated_length, mutated, mutated_length);
-            fprintf(stderr, "%.*s\n", oemb3.size, oemb3.payload);
-            fprintf(stderr, "%.*s\n", memb3.size, memb3.payload);
+            fprintf(stderr, "%.*s of size: %lu\n", (int)original_length, original, original_length);
+            fprintf(stderr, "%.*s of size: %lu\n", (int)mutated_length, mutated, mutated_length);
+            assert(oemb3.size < INT_MAX);
+            assert(memb3.size < INT_MAX);
+            fprintf(stderr, "%.*s\n", (int)oemb3.size, oemb3.payload);
+            fprintf(stderr, "%.*s\n", (int)memb3.size, memb3.payload);
             err = RUNTIME_ERROR;   
         }
 
@@ -154,10 +161,12 @@ int multiple_embeddings(size_t true_ed, char* original, size_t original_length, 
         if (!err) err = clock_gettime(CLOCK_MONOTONIC, &stop);
         stats->time3N_fast += get_timediff(start, stop);
         if (!err && (hdist3 != hdist3_fast)) {
-            fprintf(stderr, "3N distances do not match. normal: %u, fast: %u\n", hdist3, hdist3_fast);
-            fprintf(stderr, "%.*s\n", oemb3.size, oemb3.payload);
-            fprintf(stderr, "%.*s\n", memb3.size, memb3.payload);
-            fprintf(stderr, "3N comparison done: %u\n", hdist3);
+            fprintf(stderr, "3N distances do not match. normal: %lu, fast: %lu\n", hdist3, hdist3_fast);
+            assert(oemb3.size < INT_MAX);
+            assert(memb3.size < INT_MAX);
+            fprintf(stderr, "%.*s\n", (int)oemb3.size, oemb3.payload);
+            fprintf(stderr, "%.*s\n", (int)memb3.size, memb3.payload);
+            fprintf(stderr, "3N comparison done: %lu\n", hdist3);
             err = RUNTIME_ERROR;
         }
 
@@ -170,10 +179,12 @@ int multiple_embeddings(size_t true_ed, char* original, size_t original_length, 
         stats->time2N += get_timediff(start, stop);
         if (!err && true_ed == 0 && hdist2 != 0) {
             fprintf(stderr, "Error: CGK 2N gives different embeddings for equal sequences\n");
-            fprintf(stderr, "%.*s of size: %u\n", original_length, original, original_length);
-            fprintf(stderr, "%.*s of size: %u\n", mutated_length, mutated, mutated_length);
-            fprintf(stderr, "%.*s of size: %u\n", oemb2.size, oemb2.payload, oemb2.size);
-            fprintf(stderr, "%.*s of size: %u\n", memb2.size, memb2.payload, memb2.size);
+            assert(oemb2.size < INT_MAX);
+            assert(memb2.size < INT_MAX);
+            fprintf(stderr, "%.*s of size: %lu\n", (int)original_length, original, original_length);
+            fprintf(stderr, "%.*s of size: %lu\n", (int)mutated_length, mutated, mutated_length);
+            fprintf(stderr, "%.*s of size: %lu\n", (int)oemb2.size, oemb2.payload, oemb2.size);
+            fprintf(stderr, "%.*s of size: %lu\n", (int)memb2.size, memb2.payload, memb2.size);
             err = RUNTIME_ERROR;   
         }
 
@@ -183,10 +194,12 @@ int multiple_embeddings(size_t true_ed, char* original, size_t original_length, 
         if (!err) err = clock_gettime(CLOCK_MONOTONIC, &stop);
         stats->time2N_fast += get_timediff(start, stop);
         if (!err && (hdist2 != hdist2_fast)) {
-            fprintf(stderr, "2N distances do not match. normal: %u, fast: %u\n", hdist2, hdist2_fast);
-            fprintf(stderr, "%.*s\n", oemb2.size, oemb2.payload);
-            fprintf(stderr, "%.*s\n", memb2.size, memb2.payload);
-            fprintf(stderr, "2N comparison done: %u\n", hdist2);
+            fprintf(stderr, "2N distances do not match. normal: %lu, fast: %lu\n", hdist2, hdist2_fast);
+            assert(oemb2.size < INT_MAX);
+            assert(memb2.size < INT_MAX);
+            fprintf(stderr, "%.*s\n", (int)oemb2.size, oemb2.payload);
+            fprintf(stderr, "%.*s\n", (int)memb2.size, memb2.payload);
+            fprintf(stderr, "2N comparison done: %lu\n", hdist2);
             err = RUNTIME_ERROR;
         }
 
