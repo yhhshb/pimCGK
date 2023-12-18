@@ -257,7 +257,7 @@ int parse_options(int argc, char **argv, opt_t* opts) {
     if (opts->bucket_size && opts->sequence_length == 0) {
         opts->sequence_length = BUCKET_CAPACITY / opts->bucket_size;
     }
-    if (opts->bucket_size * opts->sequence_length >= BUCKET_CAPACITY) {
+    if (opts->bucket_size * opts->sequence_length > BUCKET_CAPACITY) {
         fprintf(stderr, "Sequences won't fit inside buckets for the specified parameters (decrease either -b or -l)\n");
         return ARGUMENT_ERROR;
     }
