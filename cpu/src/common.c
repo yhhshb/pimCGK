@@ -22,6 +22,7 @@ int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_
 
     err = OK;
     buffer_size = opts->n * opts->bucket_size * opts->sequence_length;
+    if (opts->verbose > 0) fprintf(stderr, "Allocating data...\n");
     io_vector->buckets_buffer = (char*)malloc(buffer_size);
     if (io_vector->buckets_buffer == NULL) return MALLOC_ERROR;
     io_vector->sizes_buffer = (len_t*)malloc(opts->bucket_size * opts->n * sizeof(len_t));
@@ -30,6 +31,10 @@ int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_
     if (io_vector->permutation_buffer == NULL) return MALLOC_ERROR;
     io_vector->buckets = (io_bucket_t*)malloc(opts->n * sizeof(io_bucket_t));
     if (io_vector->buckets == NULL) return MALLOC_ERROR;
+    if (opts->verbose > 0) {
+        fprintf(stderr, "DONE!\n");
+        fprintf(stderr, "Generating data...\n");
+    }
 
     *max_bucket_len = 0;
     mutated_start = 0;
@@ -70,6 +75,7 @@ int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_
         io_vector->buckets[i].sequences = &io_vector->buckets_buffer[mutated_start];
         if (opts->bucket_size) mutated_start += io_vector->buckets[i].sizes[opts->bucket_size - 1];
     }
+    if (opts->verbose > 0) fprintf(stderr, "DONE!\n");
     return err;
 }
 
