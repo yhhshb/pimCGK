@@ -22,7 +22,7 @@ int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_
 
     err = OK;
     buffer_size = opts->n * opts->bucket_size * opts->sequence_length;
-    if (opts->verbose > 0) fprintf(stderr, "Allocating data...\n");
+    if (opts->verbose > 0) fprintf(stderr, "Allocating data...");
     io_vector->buckets_buffer = (char*)malloc(buffer_size);
     if (io_vector->buckets_buffer == NULL) return MALLOC_ERROR;
     io_vector->sizes_buffer = (len_t*)malloc(opts->bucket_size * opts->n * sizeof(len_t));
@@ -33,7 +33,7 @@ int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_
     if (io_vector->buckets == NULL) return MALLOC_ERROR;
     if (opts->verbose > 0) {
         fprintf(stderr, "DONE!\n");
-        fprintf(stderr, "Generating data...\n");
+        fprintf(stderr, "Generating data...");
     }
 
     *max_bucket_len = 0;
@@ -267,6 +267,8 @@ int parse_options(int argc, char **argv, opt_t* opts) {
         fprintf(stderr, "Sequences won't fit inside buckets for the specified parameters (decrease either -b or -l)\n");
         return ARGUMENT_ERROR;
     }
+    if (opts->nthreads > opts->n) opts->nthreads = opts->n;
+    if (opts->ndpus > opts->n) opts->ndpus = opts->n;
     if (opts->verbose > 0) fprintf(stderr, "Total comparisons: %llu\n", (size_t)opts->n * opts->bucket_size * opts->embedding_trials);
     return OK;
 }

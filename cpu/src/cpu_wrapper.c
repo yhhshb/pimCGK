@@ -50,6 +50,12 @@ void cgk_cpu_exe(void* blob, long idx, int tid) {
     data = (io_wrapper_t*)blob;
     myslice = &data->v.buckets[idx];
 
+    assert(data);
+    assert(myslice);
+    assert(myslice->sequences);
+    assert(myslice->sizes);
+    assert(myslice->permutation);
+
     for (i = 1; i < data->options.bucket_size; ++i) {
         shift = myslice->sizes[i - 1];
         mlen = myslice->sizes[i] - myslice->sizes[i-1];

@@ -35,6 +35,7 @@ int mutate(
     size_t* mutated_size
 ) {
     size_t i, j, indel_len, substitutions, insertions, deletions, total_indel_len;
+    uint64_t mut_thr, indel_thr, ext_thr;
     mtype_t indel_type;
 
     assert(state);
@@ -53,20 +54,24 @@ int mutate(
     total_indel_len = 0;
     *mutated_size = 0;
 
+    mut_thr = (uint64_t)(mut_rate * UINT64_MAX);
+    indel_thr = (uint64_t)(indel_fraction * UINT64_MAX);
+    ext_thr = (uint64_t)(ext_prob * UINT64_MAX);
+
     for(i = 0; i < original_size; ++i) {
         char c;
         c = enc_nuc_table[(*buffer_start)[i]];
-        if (indel_len == 0 && c < 4 && random_probability(state) < mut_rate) {
-            if (random_probability(state) >= indel_fraction) { /*substitution*/
-                float r;
-                r = random_probability(state);
-                c = (c + (int)(r * 3.0 + 1)) & 3;
+        if (indel_len == 0 && c < 4 && xoshiro256pp_next(state) < mut_thr) {
+            if (xoshiro256pp_next(state) >= indel_thr) { /*substitution*/
+                // float r;
+                // r = random_probability(state);
+                c = (c + (int)(random_unsigned_long(state, 4) * 3.0 + 1)) & 3;
                 indel_type = SUBSTITUTION;
                 ++substitutions;
             } else { /*indel*/
                 indel_len = 1;
-                while(random_probability(state) < ext_prob) ++indel_len;
-                if (random_probability(state) < 0.5) { /*deletion*/
+                while(xoshiro256pp_next(state) < ext_thr) ++indel_len;
+                if (xoshiro256pp_next(state) < (UINT64_MAX >> 1)) { /*deletion*/
                     indel_type = DELETION;
                     ++deletions;
                     total_indel_len -= indel_len;
@@ -79,40 +84,40 @@ int mutate(
         }
         switch (indel_type)
         {
-        case INSERTION:
-            for(j = 0; j < indel_len; ++j) {
-                unsigned long long idx;
-                idx = random_unsigned_long(state, 4);
-                if (idx >= 4) {
-                    fprintf(stderr, "Random DNA index should be < 4\n");
-                    return RUNTIME_ERROR;
+            case INSERTION:
+                for(j = 0; j < indel_len; ++j) {
+                    unsigned long long idx;
+                    idx = random_unsigned_long(state, 4);
+                    if (idx >= 4) {
+                        fprintf(stderr, "Random DNA index should be < 4\n");
+                        return RUNTIME_ERROR;
+                    }
+                    // string_push_back(mutated, dec_nuc_table[idx]);
+                    *buffer_start = update_buffer(*buffer_start, buffer_length, mutated_offset + *mutated_size);
+                    if (*buffer_start == NULL) return MALLOC_ERROR;
+                    *((*buffer_start) + mutated_offset + *mutated_size) = dec_nuc_table[idx];
+                    ++(*mutated_size);
                 }
-                // string_push_back(mutated, dec_nuc_table[idx]);
+                indel_len = 0;
+                break;
+
+            case DELETION:
+                --indel_len;
+                break;
+
+            case IDENTITY:
+            case SUBSTITUTION:
+                // string_push_back(mutated, dec_nuc_table[c]);
                 *buffer_start = update_buffer(*buffer_start, buffer_length, mutated_offset + *mutated_size);
                 if (*buffer_start == NULL) return MALLOC_ERROR;
-                *((*buffer_start) + mutated_offset + *mutated_size) = dec_nuc_table[idx];
+                *((*buffer_start) + mutated_offset + *mutated_size) = dec_nuc_table[c];
                 ++(*mutated_size);
-            }
-            indel_len = 0;
-            break;
-
-        case DELETION:
-            --indel_len;
-            break;
-
-        case IDENTITY:
-        case SUBSTITUTION:
-            // string_push_back(mutated, dec_nuc_table[c]);
-            *buffer_start = update_buffer(*buffer_start, buffer_length, mutated_offset + *mutated_size);
-            if (*buffer_start == NULL) return MALLOC_ERROR;
-            *((*buffer_start) + mutated_offset + *mutated_size) = dec_nuc_table[c];
-            ++(*mutated_size);
-            break;
-        
-        default:
-            fprintf(stderr, "[mutate] This should never happen\n");
-            return RUNTIME_ERROR;
-            break;
+                break;
+            
+            default:
+                fprintf(stderr, "[mutate] This should never happen\n");
+                return RUNTIME_ERROR;
+                break;
         }
         if (indel_len == 0) indel_type = IDENTITY;
     }
