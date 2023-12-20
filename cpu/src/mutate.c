@@ -13,6 +13,7 @@ char* update_buffer(
     size_t insertion_offset
 ) {
     if (insertion_offset >= *buffer_length) { /*realloc buffer*/
+        fprintf(stderr, "Reallocating buffer\n");
         char* new_buf;
         while(insertion_offset >= *buffer_length) /*make sure the new allocated space covers the new position*/
             *buffer_length *= 2;
@@ -89,7 +90,7 @@ int mutate(
                     unsigned long long idx;
                     idx = random_unsigned_long(state, 4);
                     if (idx >= 4) {
-                        fprintf(stderr, "Random DNA index should be < 4\n");
+                        // fprintf(stderr, "Random DNA index should be < 4\n");
                         return RUNTIME_ERROR;
                     }
                     // string_push_back(mutated, dec_nuc_table[idx]);
@@ -115,8 +116,8 @@ int mutate(
                 break;
             
             default:
-                fprintf(stderr, "[mutate] This should never happen\n");
-                return RUNTIME_ERROR;
+                // fprintf(stderr, "[mutate] This should never happen\n");
+                return LOGIC_ERROR;
                 break;
         }
         if (indel_len == 0) indel_type = IDENTITY;

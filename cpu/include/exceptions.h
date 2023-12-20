@@ -4,7 +4,8 @@
 typedef enum {
     OK = 0, 
     ERROR,
-    RUNTIME_ERROR, 
+    RUNTIME_ERROR,
+    LOGIC_ERROR,
     ARGUMENT_ERROR,
     PARSE_ERROR,
     MALLOC_ERROR,

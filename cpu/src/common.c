@@ -12,7 +12,7 @@
 
 int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_len) {
     xoshiro256pp_state_t state;
-    size_t buffer_size, mutated_start, mutated_length;
+    size_t buffer_size, bucket_start, mutated_start, mutated_length;
     len_t i, j;
     int err;
 
@@ -37,20 +37,21 @@ int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_
     }
 
     *max_bucket_len = 0;
-    mutated_start = 0;
+    bucket_start = 0;
     xoshiro256pp_seed_state(&state, opts->seed);
     for (i = 0; !err && i < opts->n; ++i) {
         io_vector->buckets[i].err = OK;
+        mutated_start = 0;
         io_vector->buckets[i].permutation = &io_vector->permutation_buffer[(opts->bucket_size - 1) * i];
         io_vector->buckets[i].sizes = &io_vector->sizes_buffer[i * opts->bucket_size];
-        io_vector->buckets_buffer = update_buffer(io_vector->buckets_buffer, &buffer_size, mutated_start + opts->sequence_length);
+        io_vector->buckets_buffer = update_buffer(io_vector->buckets_buffer, &buffer_size, bucket_start + opts->sequence_length);
         if (io_vector->buckets_buffer == NULL) {
             free(io_vector->permutation_buffer);
             free(io_vector->sizes_buffer);
             free(io_vector->buckets);
             return MALLOC_ERROR;
         }
-        err = get_random_string(&state, io_vector->buckets_buffer + mutated_start, opts->sequence_length);
+        err = get_random_string(&state, io_vector->buckets_buffer + bucket_start + mutated_start, opts->sequence_length);
         io_vector->buckets[i].sizes[0] = opts->sequence_length;
         mutated_start = opts->sequence_length;
         for (j = 1; !err && j < opts->bucket_size; ++j) {
@@ -69,6 +70,8 @@ int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_
             mutated_start += mutated_length;
         }
         if (*max_bucket_len < mutated_start) *max_bucket_len = mutated_start;
+        bucket_start += mutated_start;
+        fprintf(stderr, "Bucket %llu has size %zu\n", i, mutated_start);
     }
     mutated_start = 0;
     for (i = 0; !err && i < opts->n; ++i) {
@@ -76,6 +79,7 @@ int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_
         if (opts->bucket_size) mutated_start += io_vector->buckets[i].sizes[opts->bucket_size - 1];
     }
     if (opts->verbose > 0) fprintf(stderr, "DONE!\n");
+    fprintf(stderr, "buckets buffer of size %zu: [%p, %p]\n", buffer_size, io_vector->buckets_buffer, io_vector->buckets_buffer + buffer_size);
     return err;
 }
 
@@ -285,7 +289,7 @@ void print_options(FILE* ostrm, opt_t* options) {
     fprintf(ostrm, "mutation probability: %f\n", options->mutation_probability);
     fprintf(ostrm, "indel fraction: %f\n", options->indel_fraction);
     fprintf(ostrm, "extension probability: %f\n", options->extension_probability);
-    fprintf(ostrm, "seed: %lu\n", options->seed);
+    fprintf(ostrm, "seed: %llu\n", options->seed);
     fprintf(ostrm, "DPU executable: %s\n", options->dpu_binary);
 }
 
@@ -301,7 +305,7 @@ void print_options_csv(FILE* ostrm, opt_t* options) {
     fprintf(ostrm, "%f,", options->mutation_probability);
     fprintf(ostrm, "%f,", options->indel_fraction);
     fprintf(ostrm, "%f,", options->extension_probability);
-    fprintf(ostrm, "%lu", options->seed);
+    fprintf(ostrm, "%llu", options->seed);
 }
 
 /*

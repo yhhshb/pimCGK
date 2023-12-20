@@ -4,7 +4,7 @@
 #include "../include/exceptions.h"
 #include "../include/CGK.h"
 
-// #include <stdio.h>
+#include <stdio.h>
 
 #define MASK_LOW32 0x1F /* 32 - 1 = 0x20 - 1 */
 #define BIT_MASK 0x1
@@ -146,17 +146,16 @@ int cgk_3N_compare_fast(char* str1, size_t size1, char* str2, size_t size2, size
     emb_size2 = (size2 << 1) + size2;
 
     i = 0;
-    idx1 = 0;
-    idx2 = 0;
-    c1 = 'N';
-    c2 = 'N'; // otherwise valgrind says c2 is uninitialized
+    idx1 = idx2 = 0;
+    c1 = c2 = 'N';
     xoshiro128pp_seed_state(&state, seed);
     while(c1 != '\0' || c2 != '\0') {
         if (!(i & MASK_LOW32)) {
             #pragma unroll
             for(k = 0; k < 4; ++k) buffer[k] = xoshiro128pp_next(&state); // get bitarray chunk 
         }
-
+        fprintf(stderr, "Accessing str1[%llu] at %p\n", idx1, &str1[idx1]);
+        fprintf(stderr, "Accessing str2[%llu] at %p\n", idx2, &str2[idx2]);
         c1 = (i < emb_size1 && idx1 < size1) ? str1[idx1] : '\0';
         c2 = (i < emb_size2 && idx2 < size2) ? str2[idx2] : '\0';
         if (c1 != c2) ++(*hamming_distance);
