@@ -38,8 +38,8 @@ int launch_benchmark_main(int argc, char *argv[]) {
     for (i = 1; i < ALGOSIZE && !err; ++i) {
         if (algos[i]) {
             if (!err) {
-                if (algos[i] == cgk_pim_exe) benchmark_pim(algos[i], max_bucket_size, &wrap, index, &measurements[i]);
-                else err = benchmark_cpu(algos[i], &wrap, index, &measurements[i]);
+                if (algos[i] == cgk_pim_exe) benchmark_pim(algos[i], max_bucket_size, &wrap, &measurements[i]);
+                else err = benchmark_cpu(algos[i], &wrap, &measurements[i]);
             }
             if (!err) err = aggregate_results(&wrap.options, &wrap.v, index);
             if (!err && wrap.options.verbose > 3) err = print_aggregated_results(stderr, wrap.options.n, wrap.options.bucket_size, index);

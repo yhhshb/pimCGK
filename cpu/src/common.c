@@ -41,7 +41,7 @@ int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_
     xoshiro256pp_seed_state(&state, opts->seed);
     for (i = 0; !err && i < opts->n; ++i) {
         io_vector->buckets[i].err = OK;
-        io_vector->buckets[i].permutation = &io_vector->permutation_buffer[(opts->bucket_size - 1) * sizeof(len_t) * i];
+        io_vector->buckets[i].permutation = &io_vector->permutation_buffer[(opts->bucket_size - 1) * i];
         io_vector->buckets[i].sizes = &io_vector->sizes_buffer[i * opts->bucket_size];
         io_vector->buckets_buffer = update_buffer(io_vector->buckets_buffer, &buffer_size, mutated_start + opts->sequence_length);
         if (io_vector->buckets_buffer == NULL) {

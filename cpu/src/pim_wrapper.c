@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 199309L
 #include <time.h>
 #undef _POSIX_C_SOURCE
+
 #include <dpu.h>
 #include <assert.h>
 
@@ -17,7 +18,7 @@ This module
 /*
 Monolithic function dealing with DPU handling
 */
-int benchmark_pim(func_t builder, size_t max_bucket_size, io_wrapper_t* wrap, len_t* index, size_t* time) {
+int benchmark_pim(func_t builder, size_t max_bucket_size, io_wrapper_t* wrap, size_t* time) {
     struct timespec start, stop;
     int err, i, j;
     io_wrapper_t* data;
@@ -31,7 +32,6 @@ int benchmark_pim(func_t builder, size_t max_bucket_size, io_wrapper_t* wrap, le
 
     assert(builder);
     assert(wrap);
-    assert(index);
     assert(time);
 
     err = OK;

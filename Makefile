@@ -1,5 +1,5 @@
 CPU_CC := $(CC)
-CPU_OPTS := --std=c11 -Wno-comment -Wno-long-long -O3 `dpu-pkg-config --cflags --libs dpu`#-pedantic-errors
+CPU_OPTS := --std=c11 -Wno-comment -Wno-long-long -O3 `dpu-pkg-config --cflags --libs dpu`
 CPU_MODULES := cpu bundled/klib bundled/xoshiro256++ bundled/xoshiro128++
 CPU_LIBS	:= -lpthread `dpu-pkg-config --cflags --libs dpu`
 CPU_BUILD_DIR := build/cpu

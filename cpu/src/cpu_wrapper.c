@@ -20,7 +20,13 @@ void ed_cpu_exe(void* blob, long idx, int tid) {
     assert(blob);
 
     data = (io_wrapper_t*)blob;
+    assert(data);
     myslice = &data->v.buckets[idx];
+    assert(myslice);
+    assert(!myslice->err);
+    assert(myslice->sequences);
+    assert(myslice->sizes);
+    assert(myslice->permutation);
 
     for (i = 1; i < data->options.bucket_size; ++i) {
         shift = myslice->sizes[i - 1];
@@ -48,19 +54,19 @@ void cgk_cpu_exe(void* blob, long idx, int tid) {
     assert(blob);
 
     data = (io_wrapper_t*)blob;
-    myslice = &data->v.buckets[idx];
-
     assert(data);
+    myslice = &data->v.buckets[idx];
     assert(myslice);
+    assert(!myslice->err);
     assert(myslice->sequences);
     assert(myslice->sizes);
     assert(myslice->permutation);
 
-    for (i = 1; i < data->options.bucket_size; ++i) {
+    for (i = 1; i < data->options.bucket_size && !myslice->err; ++i) {
         shift = myslice->sizes[i - 1];
         mlen = myslice->sizes[i] - myslice->sizes[i-1];
         dmin = LEN_MAX;
-        for (j = 0; j < data->options.embedding_trials; ++j) {
+        for (j = 0; j < data->options.embedding_trials && !myslice->err; ++j) {
             if (!myslice->err) {
                 myslice->err = cgk_3N_compare_fast( /* use the 3N version since its online implementation is faster */
                     myslice->sequences, 
@@ -77,13 +83,12 @@ void cgk_cpu_exe(void* blob, long idx, int tid) {
     }
 }
 
-int benchmark_cpu(func_t builder, io_wrapper_t* wrap, len_t* index, size_t* time) {
+int benchmark_cpu(func_t builder, io_wrapper_t* wrap, size_t* time) {
     struct timespec start, stop;
     int err, i;
 
     assert(builder);
     assert(wrap);
-    assert(index);
     assert(time);
 
     err = OK;
