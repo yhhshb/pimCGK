@@ -68,7 +68,7 @@ $(CPU_OBJ): %.o : $$(filter $$(PERCENT)/$$(notdir %).c, $(CPU_SRC))
 	$(CPU_CC) $(CPU_OPTS) $(CPU_INC) -c $< -o $@
 
 $(DPU_OBJ): %.o : $$(filter $$(PERCENT)/$$(notdir %).c, $(DPU_SRC))
-	$(DPU_CC) $(DPU_OPTS) $(DPU_INC) -c $< -o $@
+	$(DPU_CC) -DNR_TASKLETS=$(NR_TASKLETS) -DSTACK_SIZE_DEFAULT=$(STACK_SIZE_DEFAULT) $(DPU_OPTS) $(DPU_INC) -c $< -o $@
 
 # vpath %.c $(CPU_SRC_DIR)
 # vpath %.c $(DPU_SRC_DIR)

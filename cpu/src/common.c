@@ -155,7 +155,7 @@ int aggregate_results(opt_t const * const opts, io_t const * const results, len_
         }
 
         for (j = 0; j < psize; ++j) {
-            if (opts->verbose > 2) fprintf(stderr, "index[%lu] = %llu\n", psize * i + j, pairs[j].idx);
+            // if (opts->verbose > 2) fprintf(stderr, "index[%lu] = %llu\n", psize * i + j, pairs[j].idx);
             index[i * psize + j] = pairs[j].idx;
         }
     }

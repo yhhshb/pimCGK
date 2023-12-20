@@ -8,7 +8,7 @@
 #include "../../bundled/xoshiro128++/include/xoshiro128++.h"
 #include "../include/mram_itr.h"
 
-#include <stdio.h>
+// #include <stdio.h>
 
 __mram_noinit char bucket[BUCKET_CAPACITY];
 __mram_noinit len_t cumulative_sizes[BUCKET_SIZES_CAPACITY];
@@ -20,21 +20,21 @@ BARRIER_INIT(barrier, NR_TASKLETS)
 #define MASK_LOW32 0x1F /* 32 - 1 = 0x20 - 1 */
 #define BIT_MASK 0x1
 metadata_t meta;
-len_t emb_size1;
+len_t size1, emb_size1;
 
-static inline void print_buffer(void* buffer, uint32_t len) {
-    uint32_t i;
-    for (i = 0; i < len; ++i) {
-        printf("%c", ((char*)buffer)[i]);
-    }
-}
+// static inline void print_buffer(void* buffer, uint32_t len) {
+//     uint32_t i;
+//     for (i = 0; i < len; ++i) {
+//         printf("%c", ((char*)buffer)[i]);
+//     }
+// }
 
 int main() {
     xoshiro128pp_state_t state;
     xoshiro128pp_t buffer[4];
     mram_itr_t itr1, itr2;
     uint32_t hamming_distance, seed, i, j;
-    len_t mutated_idx, size1, size2[2], emb_size2, hamming_min;
+    len_t mutated_idx, size2[2], emb_size2, hamming_min;
     char *seq1, *seq2, c1, c2;
 
     if (!me()) {
