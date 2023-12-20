@@ -63,7 +63,7 @@ int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_
                 opts->mutation_probability, 
                 opts->indel_fraction, 
                 opts->extension_probability,
-                mutated_start,
+                bucket_start + mutated_start,
                 &mutated_length
             );
             io_vector->buckets[i].sizes[j] = io_vector->buckets[i].sizes[j-1] + mutated_length;
@@ -73,10 +73,11 @@ int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_
         bucket_start += mutated_start;
         fprintf(stderr, "Bucket %llu has size %zu\n", i, mutated_start);
     }
-    mutated_start = 0;
+    /*Now that the buffer won't be reallocated, save buckets starting positions*/
+    bucket_start = 0;
     for (i = 0; !err && i < opts->n; ++i) {
-        io_vector->buckets[i].sequences = &io_vector->buckets_buffer[mutated_start];
-        if (opts->bucket_size) mutated_start += io_vector->buckets[i].sizes[opts->bucket_size - 1];
+        io_vector->buckets[i].sequences = &io_vector->buckets_buffer[bucket_start];
+        if (opts->bucket_size) bucket_start += io_vector->buckets[i].sizes[opts->bucket_size - 1];
     }
     if (opts->verbose > 0) fprintf(stderr, "DONE!\n");
     fprintf(stderr, "buckets buffer of size %zu: [%p, %p]\n", buffer_size, io_vector->buckets_buffer, io_vector->buckets_buffer + buffer_size);
