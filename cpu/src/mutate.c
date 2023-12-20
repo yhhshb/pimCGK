@@ -1,5 +1,4 @@
 #include <stdlib.h>
-#include <stdio.h>
 #include <assert.h>
 #include "../include/mutate.h"
 #include "../include/exceptions.h"
@@ -13,7 +12,6 @@ char* update_buffer(
     size_t insertion_offset
 ) {
     if (insertion_offset >= *buffer_length) { /*realloc buffer*/
-        fprintf(stderr, "Reallocating buffer\n");
         char* new_buf;
         while(insertion_offset >= *buffer_length) /*make sure the new allocated space covers the new position*/
             *buffer_length *= 2;

@@ -1,7 +1,7 @@
 CPU_CC := $(CC)
-CPU_OPTS := --std=c11 -Wno-comment -Wno-long-long -O3 #`dpu-pkg-config --cflags --libs dpu`
+CPU_OPTS := --std=c11 -Wno-comment -Wno-long-long -O3 `dpu-pkg-config --cflags --libs dpu`
 CPU_MODULES := cpu bundled/klib bundled/xoshiro256++ bundled/xoshiro128++
-CPU_LIBS	:= -lpthread #`dpu-pkg-config --cflags --libs dpu`
+CPU_LIBS	:= -lpthread `dpu-pkg-config --cflags --libs dpu`
 CPU_BUILD_DIR := build/cpu
 CPU_SRC_DIR := $(foreach item,$(CPU_MODULES),$(item)/src)
 CPU_INC_DIR := $(foreach item,$(CPU_MODULES),$(item)/include)
@@ -42,13 +42,13 @@ DPU_OBJ := $(patsubst %.c,$(DPU_BUILD_DIR)/%.o,$(DPU_BASE))
 
 .PHONY: all checkdirs clean
 
-all: checkdirs build/pimCGK #build/dpuSubroutine
+all: checkdirs build/pimCGK build/dpuSubroutine
 
 build/pimCGK: $(CPU_OBJ)
 	$(CPU_CC) $^ -o $@ $(CPU_LIBS)
 
-# build/dpuSubroutine: $(DPU_OBJ)
-# 	$(DPU_CC) -DNR_TASKLETS=$(NR_TASKLETS) -DSTACK_SIZE_DEFAULT=$(STACK_SIZE_DEFAULT) $^ -o $@ $(DPU_LIBS)
+build/dpuSubroutine: $(DPU_OBJ)
+	$(DPU_CC) -DNR_TASKLETS=$(NR_TASKLETS) -DSTACK_SIZE_DEFAULT=$(STACK_SIZE_DEFAULT) $^ -o $@ $(DPU_LIBS)
 
 checkdirs: $(CPU_BUILD_DIR) $(DPU_BUILD_DIR)
 
@@ -67,8 +67,8 @@ PERCENT = %
 $(CPU_OBJ): %.o : $$(filter $$(PERCENT)/$$(notdir %).c, $(CPU_SRC))
 	$(CPU_CC) $(CPU_OPTS) $(CPU_INC) -c $< -o $@
 
-# $(DPU_OBJ): %.o : $$(filter $$(PERCENT)/$$(notdir %).c, $(DPU_SRC))
-# 	$(DPU_CC) $(DPU_OPTS) $(DPU_INC) -c $< -o $@
+$(DPU_OBJ): %.o : $$(filter $$(PERCENT)/$$(notdir %).c, $(DPU_SRC))
+	$(DPU_CC) $(DPU_OPTS) $(DPU_INC) -c $< -o $@
 
 # vpath %.c $(CPU_SRC_DIR)
 # vpath %.c $(DPU_SRC_DIR)

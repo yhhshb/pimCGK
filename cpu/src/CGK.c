@@ -4,7 +4,7 @@
 #include "../include/exceptions.h"
 #include "../include/CGK.h"
 
-#include <stdio.h>
+// #include <stdio.h>
 
 #define MASK_LOW32 0x1F /* 32 - 1 = 0x20 - 1 */
 #define BIT_MASK 0x1

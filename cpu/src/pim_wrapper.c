@@ -1,7 +1,7 @@
 #define _POSIX_C_SOURCE 199309L
 #include <time.h>
 #undef _POSIX_C_SOURCE
-#ifdef BLA
+
 #include <dpu.h>
 #include <assert.h>
 
@@ -156,4 +156,3 @@ int benchmark_pim(func_t builder, size_t max_bucket_size, io_wrapper_t* wrap, si
 void cgk_pim_exe(void* blob, long idx, int tid) {
     // dummy function for API consistency
 }
-#endif
