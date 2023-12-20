@@ -71,7 +71,6 @@ int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_
         }
         if (*max_bucket_len < mutated_start) *max_bucket_len = mutated_start;
         bucket_start += mutated_start;
-        fprintf(stderr, "Bucket %llu has size %zu\n", i, mutated_start);
     }
     /*Now that the buffer won't be reallocated, save buckets starting positions*/
     bucket_start = 0;
@@ -80,7 +79,6 @@ int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_
         if (opts->bucket_size) bucket_start += io_vector->buckets[i].sizes[opts->bucket_size - 1];
     }
     if (opts->verbose > 0) fprintf(stderr, "DONE!\n");
-    fprintf(stderr, "buckets buffer of size %zu: [%p, %p]\n", buffer_size, io_vector->buckets_buffer, io_vector->buckets_buffer + buffer_size);
     return err;
 }
 

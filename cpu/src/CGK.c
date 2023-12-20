@@ -154,8 +154,6 @@ int cgk_3N_compare_fast(char* str1, size_t size1, char* str2, size_t size2, size
             #pragma unroll
             for(k = 0; k < 4; ++k) buffer[k] = xoshiro128pp_next(&state); // get bitarray chunk 
         }
-        fprintf(stderr, "Accessing str1[%llu] at %p\n", idx1, &str1[idx1]);
-        fprintf(stderr, "Accessing str2[%llu] at %p\n", idx2, &str2[idx2]);
         c1 = (i < emb_size1 && idx1 < size1) ? str1[idx1] : '\0';
         c2 = (i < emb_size2 && idx2 < size2) ? str2[idx2] : '\0';
         if (c1 != c2) ++(*hamming_distance);
