@@ -35,7 +35,7 @@ int main() {
     xoshiro128pp_state_t state;
     xoshiro128pp_t buffer[4];
     mram_itr_t itr1, itr2;
-    len_t mutated_idx, size2[2], emb_size2, hamming_min;
+    len_t mutated_idx, size2[4], emb_size2, hamming_min;
     uint64_t transfer_buffer;
     uint32_t hamming_distance, seed, i, j;
     char *seq1, *seq2, c1, c2;
@@ -54,12 +54,14 @@ int main() {
     }
     barrier_wait(&barrier);
 
-    mutated_idx = me() + 1; // avoid bucket[0] vs bucket[0] comparisons
-    while(mutated_idx < meta.size) {
-        // printf("sequence index = %u\n", mutated_idx);
+    mutated_idx = me(); // avoid bucket[0] vs bucket[0] comparisons
+    while((mutated_idx + 1) < meta.size) {
+        // printf("sequence index = %u\n", mutated_idx + 1);
         seed = 0;
         hamming_min = 0xFFFFFFFF;
-        mram_read(&cumulative_sizes[mutated_idx-1], &size2, sizeof(len_t) << 1); // load mutated sequence length in wram
+        mram_read(&cumulative_sizes[mutated_idx], &size2, sizeof(len_t) << 2); // load mutated sequence length in wram
+        size2[0] = size2[0 + mutated_idx & 0x01]; // taking care of 8 Byte-aligned transfers
+        size2[1] = size2[1 + mutated_idx & 0x01];
         size2[0] = size2[1] - size2[0]; // actual size is stored in size2[0]
         emb_size2 = (size2[0] << 1) + size2[0]; // compute embedding length for mutated sequence
         itr1.mram_index = itr2.mram_index = NULL;
@@ -125,7 +127,7 @@ int main() {
         mutex_unlock(pmut);
 
         transfer_buffer = hamming_min;
-        mram_write(&transfer_buffer, &results[mutated_idx - 1], sizeof(transfer_buffer)); // No race conditions since each tasklet handles one single pair of sequences
+        mram_write(&transfer_buffer, &results[mutated_idx], sizeof(transfer_buffer)); // No race conditions since each tasklet handles one single pair of sequences
         mutated_idx += NR_TASKLETS;
     }
 
