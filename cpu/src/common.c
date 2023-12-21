@@ -28,7 +28,7 @@ int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_
     if (io_vector->buckets_buffer == NULL) return MALLOC_ERROR;
     io_vector->sizes_buffer = (len_t*)malloc(opts->bucket_size * opts->n * sizeof(len_t) + 8);
     if (io_vector->sizes_buffer == NULL) return MALLOC_ERROR;
-    io_vector->permutation_buffer = (uint64_t*)malloc((opts->bucket_size - 1) * opts->n * sizeof(len_t) + 8);
+    io_vector->permutation_buffer = (uint64_t*)malloc((opts->bucket_size - 1) * opts->n * sizeof(uint64_t));
     if (io_vector->permutation_buffer == NULL) return MALLOC_ERROR;
     io_vector->buckets = (io_bucket_t*)malloc(opts->n * sizeof(io_bucket_t));
     if (io_vector->buckets == NULL) return MALLOC_ERROR;
@@ -81,7 +81,7 @@ int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_
     }
     /*If the buffer is not big enough to avoid overflows during transfers to DPUs, reallocate one last time*/
     if (((io_vector->buckets[0].sequences + buffer_size) - io_vector->buckets[opts->n - 1].sequences - 8) < *max_bucket_len) {
-        update_buffer(
+        io_vector->buckets_buffer = update_buffer(
             io_vector->buckets_buffer, 
             &buffer_size, 
             roundup((io_vector->buckets[opts->n - 1].sequences - io_vector->buckets[0].sequences) + *max_bucket_len, 8)
