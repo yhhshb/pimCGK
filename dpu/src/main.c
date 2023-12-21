@@ -59,9 +59,9 @@ int main() {
         // printf("sequence index = %u\n", mutated_idx + 1);
         seed = 0;
         hamming_min = 0xFFFFFFFF;
-        mram_read(&cumulative_sizes[mutated_idx], &size2, sizeof(len_t) << 2); // load mutated sequence length in wram
-        size2[0] = size2[0 + mutated_idx & 0x01]; // taking care of 8 Byte-aligned transfers
-        size2[1] = size2[1 + mutated_idx & 0x01];
+        mram_read(&cumulative_sizes[mutated_idx], size2, sizeof(len_t) << 2); // load mutated sequence length in wram
+        size2[0] = size2[mutated_idx & 0x01]; // taking care of 8 Byte-aligned transfers
+        size2[1] = size2[1 + (mutated_idx & 0x01)];
         size2[0] = size2[1] - size2[0]; // actual size is stored in size2[0]
         emb_size2 = (size2[0] << 1) + size2[0]; // compute embedding length for mutated sequence
         itr1.mram_index = itr2.mram_index = NULL;
