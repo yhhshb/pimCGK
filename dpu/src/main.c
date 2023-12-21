@@ -49,7 +49,7 @@ int main() {
         mutex_lock(pmut); {
             printf("[Thread %u] bucket size = %u\n", me(), meta.size);
             printf("size1 = %u\n", size1);
-            for (i = 0; i < meta.size; ++i) printf("sizes[%u] = %lu\n", i, cumulative_sizes[i]);
+            for (i = 0; i < meta.size; ++i) printf("sizes[%u] = %u\n", i, cumulative_sizes[i]);
         } mutex_unlock(pmut);
     }
     barrier_wait(&barrier);
@@ -68,7 +68,7 @@ int main() {
             mram_itr_init(&itr2, (__mram_ptr void*)&bucket[size2[1] - size2[0]]); // get stating position of mutated sequence
             mutex_lock(pmut); {
                 printf("[Thread %d]\n", me());
-                printf("size1 = %lu\nsize2[0] = %lu\nsize2[1] = %lu\nemb_size1 = %lu\nemb_size2 = %lu\n", 
+                printf("size1 = %u\nsize2[0] = %u\nsize2[1] = %u\nemb_size1 = %u\nemb_size2 = %u\n", 
                     size1, 
                     size2[0], 
                     size2[1], 
