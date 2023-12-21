@@ -13,10 +13,10 @@
 int launch_benchmark_main(int argc, char *argv[]) {
     io_wrapper_t wrap;
     len_t *index, *control_index;
-    size_t max_bucket_size;
     size_t measurements[ALGOSIZE];
     func_t algos[ALGOSIZE];
-    int err, i;
+    size_t i, max_bucket_size;
+    int err;
 
     assert(argv);
 

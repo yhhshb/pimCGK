@@ -14,7 +14,7 @@ typedef struct {
 __attribute__((aligned(8)));
 
 static inline void mram_itr_init(mram_itr_t* itr, __mram_ptr void* mram_addr) {
-    itr->local_index = itr->cache + ((uint64_t)mram_addr & TRANSFER_ALIGN_MASK);
+    itr->local_index = itr->cache + ((uint32_t)mram_addr & TRANSFER_ALIGN_MASK);
     itr->mram_index = mram_addr;
     mram_read(itr->mram_index, itr->local_index, MRAM_ITR_CACHE_SIZE);
 }
@@ -29,7 +29,7 @@ static inline void mram_itr_advance(mram_itr_t* itr, unsigned int byte_step) {
     if (itr->local_index >= (itr->cache + MRAM_ITR_CACHE_SIZE)) {
         mram_read(itr->mram_index, itr->cache, MRAM_ITR_CACHE_SIZE);
         // itr->local_index -= (int)(itr->cache + MRAM_ITR_CACHE_SIZE);
-        itr->local_index = itr->cache + ((uint64_t)itr->mram_index & TRANSFER_ALIGN_MASK);
+        itr->local_index = itr->cache + ((uint32_t)itr->mram_index & TRANSFER_ALIGN_MASK);
     }
 }
 

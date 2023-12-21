@@ -13,7 +13,7 @@
 __mram_noinit char bucket[BUCKET_CAPACITY];
 __mram_noinit len_t cumulative_sizes[BUCKET_SIZES_CAPACITY];
 __mram_noinit metadata_t metadata;
-__mram_noinit len_t results[RESULT_CAPACITY];
+__mram_noinit uint64_t results[RESULT_CAPACITY];
 
 BARRIER_INIT(barrier, NR_TASKLETS)
 
@@ -33,8 +33,8 @@ int main() {
     xoshiro128pp_state_t state;
     xoshiro128pp_t buffer[4];
     mram_itr_t itr1, itr2;
-    uint32_t hamming_distance, seed, i, j;
     len_t mutated_idx, size2[2], emb_size2, hamming_min;
+    uint32_t hamming_distance, seed, i, j;
     char *seq1, *seq2, c1, c2;
 
     if (!me()) {

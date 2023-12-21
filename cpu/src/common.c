@@ -5,6 +5,7 @@
 #include "../include/common.h"
 #include "../include/exceptions.h"
 #include "../include/mutate.h"
+#include "../include/utils.h"
 #include "../../bundled/klib/include/ketopt.h"
 
 #define TRUE 1
@@ -13,7 +14,7 @@
 int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_len) {
     xoshiro256pp_state_t state;
     size_t buffer_size, bucket_start, mutated_start, mutated_length;
-    len_t i, j;
+    size_t i, j;
     int err;
 
     assert(opts);
@@ -25,9 +26,9 @@ int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_
     if (opts->verbose > 0) fprintf(stderr, "Allocating data...");
     io_vector->buckets_buffer = (char*)malloc(buffer_size);
     if (io_vector->buckets_buffer == NULL) return MALLOC_ERROR;
-    io_vector->sizes_buffer = (len_t*)malloc(opts->bucket_size * opts->n * sizeof(len_t));
+    io_vector->sizes_buffer = (len_t*)malloc(opts->bucket_size * opts->n * sizeof(len_t) + 8);
     if (io_vector->sizes_buffer == NULL) return MALLOC_ERROR;
-    io_vector->permutation_buffer = (len_t*)malloc((opts->bucket_size - 1) * opts->n * sizeof(len_t));
+    io_vector->permutation_buffer = (uint64_t*)malloc((opts->bucket_size - 1) * opts->n * sizeof(len_t) + 8);
     if (io_vector->permutation_buffer == NULL) return MALLOC_ERROR;
     io_vector->buckets = (io_bucket_t*)malloc(opts->n * sizeof(io_bucket_t));
     if (io_vector->buckets == NULL) return MALLOC_ERROR;
@@ -72,11 +73,24 @@ int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_
         if (*max_bucket_len < mutated_start) *max_bucket_len = mutated_start;
         bucket_start += mutated_start;
     }
-    /*Now that the buffer won't be reallocated, save buckets starting positions*/
+    /*Now that the buffer won't be reallocated (probably), save buckets starting positions*/
     bucket_start = 0;
     for (i = 0; !err && i < opts->n; ++i) {
         io_vector->buckets[i].sequences = &io_vector->buckets_buffer[bucket_start];
         if (opts->bucket_size) bucket_start += io_vector->buckets[i].sizes[opts->bucket_size - 1];
+    }
+    /*If the buffer is not big enough to avoid overflows during transfers to DPUs, reallocate one last time*/
+    if (((io_vector->buckets[0].sequences + buffer_size) - io_vector->buckets[opts->n - 1].sequences - 8) < *max_bucket_len) {
+        update_buffer(
+            io_vector->buckets_buffer, 
+            &buffer_size, 
+            roundup((io_vector->buckets[opts->n - 1].sequences - io_vector->buckets[0].sequences) + *max_bucket_len, 8)
+        );
+        bucket_start = 0; /*...aaaand we need to update the starting positions, since the pointers are now invalidated*/
+        for (i = 0; !err && i < opts->n; ++i) {
+            io_vector->buckets[i].sequences = &io_vector->buckets_buffer[bucket_start];
+            if (opts->bucket_size) bucket_start += io_vector->buckets[i].sizes[opts->bucket_size - 1];
+        }
     }
     if (opts->verbose > 0) fprintf(stderr, "DONE!\n");
     return err;
@@ -119,8 +133,8 @@ int sort_pair_by_value(const void* a, const void* b) {
 
 int aggregate_results(opt_t const * const opts, io_t const * const results, len_t *const index) {
     pair_t* pairs;
-    size_t psize;
-    int err, i, j;
+    size_t psize, i, j;
+    int err;
 
     assert(opts);
     assert(results);
@@ -128,12 +142,13 @@ int aggregate_results(opt_t const * const opts, io_t const * const results, len_
 
     psize = opts->bucket_size - 1;
     pairs = (pair_t*) malloc(psize * sizeof(pair_t));
+    if (!pairs) return MALLOC_ERROR;
     for (i = 0; i < opts->n; ++i) {
         for (j = 0; j < psize; ++j) {
             assert(results->buckets);
             assert(results->buckets[i].permutation);
             pairs[j].idx = j;
-            pairs[j].val = results->buckets[i].permutation[j];
+            pairs[j].val = (len_t)results->buckets[i].permutation[j];
         }
 
         if (opts->verbose > 2) {
@@ -154,19 +169,15 @@ int aggregate_results(opt_t const * const opts, io_t const * const results, len_
             fprintf(stderr, "\n");
         }
 
-        for (j = 0; j < psize; ++j) {
-            // if (opts->verbose > 2) fprintf(stderr, "index[%lu] = %llu\n", psize * i + j, pairs[j].idx);
-            index[i * psize + j] = pairs[j].idx;
-        }
+        for (j = 0; j < psize; ++j) index[i * psize + j] = pairs[j].idx;
     }
 
-    free(pairs);
+    if (pairs) free(pairs);
     return OK;
 }
 
 int print_aggregated_results(FILE* ostrm, len_t n, len_t bucket_size, len_t* distances) {
-    int i, j;
-    size_t dlen, psize;
+    int i, j, dlen, psize;
 
     assert(ostrm);
     assert(distances);
@@ -205,7 +216,7 @@ void print_help() {
 
 int parse_options(int argc, char **argv, opt_t* opts) {
     ketopt_t kopt;
-    int i, c;
+    int c;
 
     assert(opts);
 

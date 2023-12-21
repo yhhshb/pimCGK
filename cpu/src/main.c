@@ -7,10 +7,10 @@
 void print_subcommand_help();
 
 int main(int argc, char *argv[]) {
-    ketopt_t om, os;
-    int i, c;
+    ketopt_t om;
+    int c;
 
-    om = os = KETOPT_INIT;
+    om = KETOPT_INIT;
     while ((c = ketopt(&om, argc, argv, 0, "h", NULL)) >= 0) {
         if (c == 'h') {
             fprintf(stderr, "Usage:\n");

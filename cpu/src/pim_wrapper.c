@@ -19,16 +19,15 @@ This module
 Monolithic function dealing with DPU handling
 */
 int benchmark_pim(func_t builder, size_t max_bucket_size, io_wrapper_t* wrap, size_t* time) {
-    struct timespec start, stop;
-    int err, i, j;
-    io_wrapper_t* data;
-    len_t shift;
-    len_t hdist;
-    size_t nchunks;
     struct dpu_set_t dpu_set, dpu_itr;
+    struct timespec start, stop;
+    io_wrapper_t* data;
+    size_t nchunks;
     uint32_t ndpus, dpu_idx;
     metadata_t meta;
+    size_t i;
     bool done, fault;
+    int err;
 
     assert(builder);
     assert(wrap);
@@ -72,9 +71,6 @@ int benchmark_pim(func_t builder, size_t max_bucket_size, io_wrapper_t* wrap, si
 
         if (wrap->options.verbose > 1) fprintf(stderr, "DONE\n\tSending sizes...");
         DPU_FOREACH(dpu_set, dpu_itr, dpu_idx) {
-            // for (j = 0; j < wrap->options.bucket_size; ++j) {
-            //     fprintf(stderr, "sizes[%llu] = %llu\n", j, data->v.buckets[i * wrap->options.ndpus + dpu_idx].sizes[j]);
-            // }
             DPU_ASSERT(dpu_prepare_xfer(dpu_itr, data->v.buckets[i * wrap->options.ndpus + dpu_idx].sizes));
         }
         DPU_ASSERT(dpu_push_xfer(
@@ -82,7 +78,7 @@ int benchmark_pim(func_t builder, size_t max_bucket_size, io_wrapper_t* wrap, si
             DPU_XFER_TO_DPU,
             "cumulative_sizes",
             0,
-            wrap->options.bucket_size * sizeof(len_t),
+            roundup(wrap->options.bucket_size * sizeof(len_t), 8),
             DPU_XFER_ASYNC
         ));
         // DPU_ASSERT(dpu_sync(dpu_set));
@@ -130,7 +126,7 @@ int benchmark_pim(func_t builder, size_t max_bucket_size, io_wrapper_t* wrap, si
             DPU_XFER_FROM_DPU,
             "results",
             0,
-            (data->options.bucket_size - 1) * sizeof(len_t),
+            (data->options.bucket_size - 1) * sizeof(uint64_t),
             DPU_XFER_ASYNC
         ));
         DPU_ASSERT(dpu_sync(dpu_set));

@@ -8,7 +8,7 @@
 #define RESULT_CAPACITY BUCKET_SIZES_CAPACITY
 #define BUCKET_CAPACITY (MRAM_SIZE - 8*(BUCKET_SIZES_CAPACITY + RESULT_CAPACITY) - 16) // multiples of 8, 16 is for metadata
 
-typedef unsigned long long len_t;
+typedef uint32_t len_t;
 #define LEN_MAX 0xFFFFFFFF
 
 typedef struct {
@@ -31,13 +31,13 @@ typedef struct {
     int err;
     char* sequences; /* single concatenation of all sequences in bucket */
     len_t* sizes; /* (compressed) vector of string sizes */
-    len_t* permutation;
+    uint64_t* permutation; /*This cannot be 32 bits because buffers are slices of a bigger array and overlaps might occur if rounding for alignments*/
 } io_bucket_t;
 
 typedef struct {
     char* buckets_buffer;
     len_t* sizes_buffer;
-    len_t* permutation_buffer;
+    uint64_t* permutation_buffer;
     io_bucket_t* buckets;
 } io_t;
 

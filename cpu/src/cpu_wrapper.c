@@ -13,7 +13,7 @@
 void ed_cpu_exe(void* blob, long idx, int tid) {
     len_t shift;
     diff_t hdist;
-    int i, j;
+    size_t i;
     io_wrapper_t* data;
     io_bucket_t* myslice;
     
@@ -46,8 +46,7 @@ void ed_cpu_exe(void* blob, long idx, int tid) {
 
 void cgk_cpu_exe(void* blob, long idx, int tid) {
     len_t shift, dmin, mlen;
-    size_t hdist;
-    int i, j;
+    size_t i, j, hdist;
     io_wrapper_t* data;
     io_bucket_t* myslice; 
     
@@ -85,7 +84,8 @@ void cgk_cpu_exe(void* blob, long idx, int tid) {
 
 int benchmark_cpu(func_t builder, io_wrapper_t* wrap, size_t* time) {
     struct timespec start, stop;
-    int err, i;
+    size_t i;
+    int err;
 
     assert(builder);
     assert(wrap);
