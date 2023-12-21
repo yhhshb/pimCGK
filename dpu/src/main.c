@@ -47,8 +47,8 @@ int main() {
         size1 = ((len_t*)(&transfer_buffer))[0];
         emb_size1 = (size1 << 1) + size1; // the reference sequence is always the same
         mutex_lock(pmut); {
-            printf("[Thread %u] bucket size = %llu\n", me(), meta.size);
-            printf("size1 = %llu\n", size1);
+            printf("[Thread %u] bucket size = %u\n", me(), meta.size);
+            printf("size1 = %u\n", size1);
             for (i = 0; i < meta.size; ++i) printf("sizes[%u] = %lu\n", i, cumulative_sizes[i]);
         } mutex_unlock(pmut);
     }
@@ -56,7 +56,7 @@ int main() {
 
     mutated_idx = me() + 1; // avoid bucket[0] vs bucket[0] comparisons
     while(mutated_idx < meta.size) {
-        // printf("sequence index = %llu\n", mutated_idx);
+        // printf("sequence index = %u\n", mutated_idx);
         seed = 0;
         hamming_min = 0xFFFFFFFF;
         mram_read(&cumulative_sizes[mutated_idx-1], &size2, sizeof(len_t) << 1); // load mutated sequence length in wram
@@ -83,7 +83,7 @@ int main() {
                 print_buffer(itr2.cache, MRAM_ITR_CACHE_SIZE);
                 printf("\n");
                 printf("cache shift = %d", itr2.local_index - itr2.cache);
-                printf("bucket shift = %llu\n", size2[1] - size2[0]);
+                printf("bucket shift = %u\n", size2[1] - size2[0]);
             } mutex_unlock(pmut);
 
             hamming_distance = 0;
@@ -114,14 +114,14 @@ int main() {
             }
 
             mutex_lock(pmut);
-            printf("[Thread %d] hamming_min = %llu, distance = %u\n", me(), hamming_min, hamming_distance);
+            printf("[Thread %d] hamming_min = %u, distance = %u\n", me(), hamming_min, hamming_distance);
             mutex_unlock(pmut);
 
             if (hamming_min > hamming_distance) hamming_min = hamming_distance;
             ++seed;
         }
         mutex_lock(pmut);
-        printf("[Thread %d] hamming_min = %llu\n", me(), hamming_min);
+        printf("[Thread %d] hamming_min = %u\n", me(), hamming_min);
         mutex_unlock(pmut);
 
         transfer_buffer = hamming_min;
