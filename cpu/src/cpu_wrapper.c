@@ -98,6 +98,6 @@ int benchmark_cpu(func_t builder, io_wrapper_t* wrap, size_t* time) {
     if (!err) err = clock_gettime(CLOCK_MONOTONIC, &stop);
     for (i = 0; i < wrap->options.n && !err; ++i) err = wrap->v.buckets[i].err;
     if (!err) *time = get_timediff(start, stop);
-    else fprintf(stderr, "Error when computing elapsed time\n");
+    else fprintf(stderr, "[CPU benchmark] error: %d\n", err);
     return err;
 }

@@ -19,7 +19,7 @@ BARRIER_INIT(barrier, NR_TASKLETS)
 
 #define MASK_LOW32 0x1F /* 32 - 1 = 0x20 - 1 */
 #define BIT_MASK 0x1
-metadata_t meta;
+__attribute__((aligned(64))) metadata_t meta;
 len_t size1, emb_size1;
 
 // static inline void print_buffer(void* buffer, uint32_t len) {

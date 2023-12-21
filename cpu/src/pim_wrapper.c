@@ -144,7 +144,7 @@ int benchmark_pim(func_t builder, size_t max_bucket_size, io_wrapper_t* wrap, si
     
     if (!err) err = clock_gettime(CLOCK_MONOTONIC, &stop);
     if (!err) *time += get_timediff(start, stop);
-    else fprintf(stderr, "Error when computing elapsed time\n");
+    else fprintf(stderr, "[DPU benchmark] error: %d\n", err);
 
     return err;
 }
