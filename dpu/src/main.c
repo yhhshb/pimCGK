@@ -78,11 +78,11 @@ int main() {
                 printf("itr1:\n");
                 print_buffer(itr1.cache, MRAM_ITR_CACHE_SIZE);
                 printf("\n");
-                printf("cache shift = %d", itr1.local_index - itr1.cache);
+                printf("cache shift = %d\n", itr1.local_index - itr1.cache);
                 printf("itr2:\n");
                 print_buffer(itr2.cache, MRAM_ITR_CACHE_SIZE);
                 printf("\n");
-                printf("cache shift = %d", itr2.local_index - itr2.cache);
+                printf("cache shift = %d\n", itr2.local_index - itr2.cache);
                 printf("bucket shift = %u\n", size2[1] - size2[0]);
             } mutex_unlock(pmut);
 
@@ -100,7 +100,7 @@ int main() {
                 c1 = (i < emb_size1 && mram_itr_cmp(&itr1, (__mram_ptr void*)(bucket + size1)   ) < 0) ? *(char*)mram_itr_deref(&itr1) : '\0';
                 c2 = (i < emb_size2 && mram_itr_cmp(&itr2, (__mram_ptr void*)(&bucket[size2[1]])) < 0) ? *(char*)mram_itr_deref(&itr2) : '\0';
                 mutex_lock(pmut);
-                printf("%d != %d\n", c1, c2);
+                printf("[Thread %d] %d != %d\n", me(), c1, c2);
                 mutex_unlock(pmut);
                 if (c1 != c2) ++(hamming_distance);
 
