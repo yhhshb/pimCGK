@@ -34,13 +34,15 @@ int main() {
     xoshiro128pp_t buffer[4];
     mram_itr_t itr1, itr2;
     len_t mutated_idx, size2[2], emb_size2, hamming_min;
+    uint64_t transfer_buffer;
     uint32_t hamming_distance, seed, i, j;
     char *seq1, *seq2, c1, c2;
 
     if (!me()) {
         mem_reset();
         mram_read(&metadata, &meta, sizeof(metadata_t));
-        mram_read(&cumulative_sizes[0], &size1, sizeof(size1));
+        mram_read(&cumulative_sizes[0], &transfer_buffer, sizeof(transfer_buffer));
+        size1 = ((len_t*)(&transfer_buffer))[0];
         emb_size1 = (size1 << 1) + size1; // the reference sequence is always the same
         // printf("[DPU][thread %u] bucket size = %llu\n", me(), meta.size);
         // printf("size1 = %llu\n", size1);
@@ -53,11 +55,11 @@ int main() {
         // printf("sequence index = %llu\n", mutated_idx);
         seed = 0;
         hamming_min = 0xFFFFFFFF;
+        mram_read(&cumulative_sizes[mutated_idx-1], &size2, sizeof(len_t) << 1); // load mutated sequence length in wram
+        size2[0] = size2[1] - size2[0]; // actual size is stored in size2[0]
+        emb_size2 = (size2[0] << 1) + size2[0]; // compute embedding length for mutated sequence
         itr1.mram_index = itr2.mram_index = NULL;
         while(seed < meta.trials) {
-            mram_read(&cumulative_sizes[mutated_idx-1], &size2, sizeof(len_t) << 1); // load mutated sequence length in wram
-            size2[0] = size2[1] - size2[0]; // actual size is stored in size2[0]
-            emb_size2 = (size2[0] << 1) + size2[0]; // compute embedding length for mutated sequence
             mram_itr_init(&itr1, (__mram_ptr void*)&bucket[0]);
             mram_itr_init(&itr2, (__mram_ptr void*)&bucket[size2[1] - size2[0]]); // get stating position of mutated sequence
             // if (seed == 0) {
@@ -101,7 +103,8 @@ int main() {
             ++seed;
         }
         // printf("hamming_min = %llu\n", hamming_min);
-        mram_write(&hamming_min, &results[mutated_idx - 1], sizeof(hamming_min)); // No race conditions since each tasklet handles one single pair of sequences
+        transfer_buffer = hamming_min;
+        mram_write(&transfer_buffer, &results[mutated_idx - 1], sizeof(transfer_buffer)); // No race conditions since each tasklet handles one single pair of sequences
         mutated_idx += NR_TASKLETS;
     }
 
