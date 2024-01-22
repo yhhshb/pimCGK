@@ -1,8 +1,23 @@
+#!/bin/sh
+
+debian_realpath() {
+    f=$@;
+    if [ -d "$f" ]; then
+        base="";
+        dir="$f";
+    else
+        base="/$(basename "$f")";
+        dir=$(dirname "$f");
+    fi
+    dir=$(cd "$dir" && /bin/pwd);
+    echo "$dir$base";
+}
+
 THIS_FULL_PATH=$(dirname $(debian_realpath "$0"))
 PIMCGK_DIR=$(dirname "$THIS_FULL_PATH")
 BUILD_DIR=$PIMCGK_DIR/build
 RESULTS_DIR=$PIMCGK_DIR/results
-RESULTS=$RESULTS_DIR/results.csv
+RESULTS=$RESULTS_DIR/debugging.csv
 PIMBENCHMARK=$BUILD_DIR/"pimCGK benchmark"
 DPUSUBROUTINE=$BUILD_DIR/"dpuSubroutine"
 
