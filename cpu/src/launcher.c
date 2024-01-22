@@ -92,6 +92,6 @@ int launch_benchmark_main(int argc, char *argv[]) {
         fprintf(stdout, "%lu", measurements[i]);
         if (i != ALGOSIZE - 1) fprintf(stdout, ",");
     }
-    fprintf(stderr, ",%d\n", check_result);
+    fprintf(stdout, ",%d\n", check_result);
     return err;
 }
