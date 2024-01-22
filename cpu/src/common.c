@@ -154,7 +154,7 @@ int aggregate_results(opt_t const * const opts, io_t const * const results, len_
         if (opts->verbose > 2) {
             fprintf(stderr, "Before sorting:\n");
             for (j = 0; j < psize; ++j) {
-                fprintf(stderr, "(%llu, %llu), ", pairs[j].idx, pairs[j].val);
+                fprintf(stderr, "(%u, %u), ", pairs[j].idx, pairs[j].val);
             }
             fprintf(stderr, "\n");
         }
@@ -164,7 +164,7 @@ int aggregate_results(opt_t const * const opts, io_t const * const results, len_
         if (opts->verbose > 2) {
             fprintf(stderr, "After sorting:\n");
             for (j = 0; j < psize; ++j) {
-                fprintf(stderr, "(%llu, %llu), ", pairs[j].idx, pairs[j].val);
+                fprintf(stderr, "(%u, %u), ", pairs[j].idx, pairs[j].val);
             }
             fprintf(stderr, "\n");
         }
@@ -188,7 +188,7 @@ int print_aggregated_results(FILE* ostrm, len_t n, len_t bucket_size, len_t* dis
     for (i = 0; i < n; ++i) {
         fprintf(ostrm, "[");
         for (j = 0; j < psize; ++j) {
-            fprintf(ostrm, "%llu", distances[i * psize + j]);
+            fprintf(ostrm, "%u", distances[i * psize + j]);
             if (j != psize - 1) fprintf(ostrm, ", ");
         }
         fprintf(ostrm, "]\n");
@@ -283,39 +283,39 @@ int parse_options(int argc, char **argv, opt_t* opts) {
     }
     if (opts->nthreads > opts->n) opts->nthreads = opts->n;
     if (opts->ndpus > opts->n) opts->ndpus = opts->n;
-    if (opts->verbose > 0) fprintf(stderr, "Total comparisons: %llu\n", (size_t)opts->n * opts->bucket_size * opts->embedding_trials);
+    if (opts->verbose > 0) fprintf(stderr, "Total comparisons: %lu\n", (size_t)opts->n * opts->bucket_size * opts->embedding_trials);
     return OK;
 }
 
 void print_options(FILE* ostrm, opt_t* options) {
     assert(ostrm);
     assert(options);
-    fprintf(ostrm, "number of sequences: %llu\n", options->n);
-    fprintf(ostrm, "sequence length: %llu\n", options->sequence_length);
-    fprintf(ostrm, "bucket size: %llu\n", options->bucket_size);
-    fprintf(ostrm, "embedding trials: %llu\n", options->embedding_trials);
-    fprintf(ostrm, "threads: %llu\n", options->nthreads);
-    fprintf(ostrm, "DPUs: %llu\n", options->ndpus);
+    fprintf(ostrm, "number of sequences: %u\n", options->n);
+    fprintf(ostrm, "sequence length: %u\n", options->sequence_length);
+    fprintf(ostrm, "bucket size: %u\n", options->bucket_size);
+    fprintf(ostrm, "embedding trials: %u\n", options->embedding_trials);
+    fprintf(ostrm, "threads: %u\n", options->nthreads);
+    fprintf(ostrm, "DPUs: %u\n", options->ndpus);
     fprintf(ostrm, "mutation probability: %f\n", options->mutation_probability);
     fprintf(ostrm, "indel fraction: %f\n", options->indel_fraction);
     fprintf(ostrm, "extension probability: %f\n", options->extension_probability);
-    fprintf(ostrm, "seed: %llu\n", options->seed);
+    fprintf(ostrm, "seed: %lu\n", options->seed);
     fprintf(ostrm, "DPU executable: %s\n", options->dpu_binary);
 }
 
 void print_options_csv(FILE* ostrm, opt_t* options) {
     assert(ostrm);
     assert(options);
-    fprintf(ostrm, "%llu,", options->n);
-    fprintf(ostrm, "%llu,", options->sequence_length);
-    fprintf(ostrm, "%llu,", options->bucket_size);
-    fprintf(ostrm, "%llu,", options->embedding_trials);
-    fprintf(ostrm, "%llu,", options->nthreads);
-    fprintf(ostrm, "%llu,", options->ndpus);
+    fprintf(ostrm, "%u,", options->n);
+    fprintf(ostrm, "%u,", options->sequence_length);
+    fprintf(ostrm, "%u,", options->bucket_size);
+    fprintf(ostrm, "%u,", options->embedding_trials);
+    fprintf(ostrm, "%u,", options->nthreads);
+    fprintf(ostrm, "%u,", options->ndpus);
     fprintf(ostrm, "%f,", options->mutation_probability);
     fprintf(ostrm, "%f,", options->indel_fraction);
     fprintf(ostrm, "%f,", options->extension_probability);
-    fprintf(ostrm, "%llu", options->seed);
+    fprintf(ostrm, "%lu", options->seed);
 }
 
 /*

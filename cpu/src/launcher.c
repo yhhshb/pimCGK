@@ -16,7 +16,7 @@ int launch_benchmark_main(int argc, char *argv[]) {
     size_t measurements[ALGOSIZE];
     func_t algos[ALGOSIZE];
     size_t i, max_bucket_size;
-    int err;
+    int err, check_result;
 
     assert(argv);
 
@@ -50,23 +50,38 @@ int launch_benchmark_main(int argc, char *argv[]) {
             }
         }
     }
-    if (!err && wrap.options.check) {
-        int ok;
-        // FILE *cpu_index, *dpu_index;
 
-        // cpu_index = dpu_index = NULL;
+    check_result = 1;
+    if (!err && wrap.options.check) {
+        int ok, outfiles;
+        FILE *cpu_index, *dpu_index;
+
         ok = 1;
-        // cpu_index = fopen("cpu_index.txt", "w");
-        // dpu_index = fopen("dpu_index.txt", "w");
+        cpu_index = dpu_index = NULL;
+        if (wrap.options.verbose > 3) {
+            cpu_index = fopen("cpu_index.txt", "w");
+            dpu_index = fopen("dpu_index.txt", "w");
+            if (cpu_index == NULL || dpu_index == NULL) {
+                outfiles = RUNTIME_ERROR;
+                fprintf(stderr, "Unable to open check files in writing\n");
+            } else {
+                outfiles = OK;
+            }
+        }
         for (i = 0; i < wrap.options.n * (wrap.options.bucket_size - 1); ++i) {
             if (index[i] != control_index[i]) ok = 0;
-            // fprintf(cpu_index, "%llu\n", control_index[i]);
-            // fprintf(dpu_index, "%llu\n", index[i]);
+            if (wrap.options.verbose > 3 && outfiles == OK) {
+                fprintf(cpu_index, "%u\n", control_index[i]);
+                fprintf(dpu_index, "%u\n", index[i]);
+            }
         }
         if (ok) fprintf(stderr, "Everything is fine\n");
         else fprintf(stderr, "[FAIL] CPU results != DPU results\n");
-        // fclose(cpu_index);
-        // fclose(dpu_index);
+        check_result = ok;
+        if (wrap.options.verbose > 3 && outfiles == OK) {
+            fclose(cpu_index);
+            fclose(dpu_index);
+        }
     }
     if (index) free(index);
     if (control_index) free(control_index);
@@ -75,8 +90,8 @@ int launch_benchmark_main(int argc, char *argv[]) {
     fprintf(stdout, ",");
     for (i = 1; i < ALGOSIZE && !err; ++i) {
         fprintf(stdout, "%lu", measurements[i]);
-        if (i == ALGOSIZE - 1) fprintf(stdout, "\n");
-        else fprintf(stdout, ",");
+        if (i != ALGOSIZE - 1) fprintf(stdout, ",");
     }
+    fprintf(stderr, ",%d\n", check_result);
     return err;
 }
