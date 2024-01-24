@@ -33,11 +33,15 @@ then
     echo "n,sequence length,bucket size,embedding trials,threads,dpus,mutation probability,indel fraction,extension probability,seed,cgk cpu time,cgk dpu time,check" > $RESULTS
 fi
 
+MUTATION_PROBABILITY=0.1
+INDEL_FRACTION=0 # 0 otherwise there might be buffer MRAM overflows due to indels
+EXTENSION_PROBABILITY=0 # 0 same reason as above
+
 for D in 1 10 100 ; do
     for B in 2 100 1000 10000 100000 ; do
-        $PIMBENCHMARK -x $DPUSUBROUTINE -n $NSEQ -b $B -d $D -t $NTHREADS -u $NDPUS -m 0.1 -f 0.5 -e 0.1 -c >> $RESULTS
+        $PIMBENCHMARK -x $DPUSUBROUTINE -n $NSEQ -b $B -d $D -t $NTHREADS -u $NDPUS -m $MUTATION_PROBABILITY -f $INDEL_FRACTION -e $EXTENSION_PROBABILITY -c >> $RESULTS
     done
-    $PIMBENCHMARK -x $DPUSUBROUTINE -n $NSEQ -d $D -t $NTHREADS -u $NDPUS -m 0.1 -f 0.5 -e 0.1 -c >> $RESULTS
+    $PIMBENCHMARK -x $DPUSUBROUTINE -n $NSEQ -d $D -t $NTHREADS -u $NDPUS -m $MUTATION_PROBABILITY -f $INDEL_FRACTION -e $EXTENSION_PROBABILITY -c >> $RESULTS
 done
 
 

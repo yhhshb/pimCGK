@@ -35,4 +35,4 @@ fi
 D=10
 B=1000
 
-$PIMBENCHMARK -x $DPUSUBROUTINE -n $NSEQ -b $B -d $D -t $NTHREADS -u $NDPUS -m 0.1 -f 0.5 -e 0.1 -c >> $RESULTS
+# $PIMBENCHMARK -x $DPUSUBROUTINE -n $NSEQ -b $B -d $D -t $NTHREADS -u $NDPUS -m 0.1 -f 0.5 -e 0.1 -c >> $RESULTS

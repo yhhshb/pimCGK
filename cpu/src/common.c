@@ -92,8 +92,9 @@ int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_
             if (opts->bucket_size) bucket_start += io_vector->buckets[i].sizes[opts->bucket_size - 1];
         }
     }
-    if (buffer_size >= BUCKET_CAPACITY) {
+    if (buffer_size > BUCKET_CAPACITY) {
         io_destroy(io_vector);
+        fprintf(stderr, "[Error]: Total bucket size > BUCKET_CAPACITY (Avoiding indels might help)");
         return RUNTIME_ERROR;
     }
     if (opts->verbose > 0) fprintf(stderr, "DONE!\n");
