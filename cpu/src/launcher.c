@@ -80,8 +80,8 @@ int launch_benchmark_main(int argc, char *argv[]) {
                 if (index[idx] != control_index[idx]) ok = 0;
 
                 if (wrap.options.verbose > 3 && outfiles == OK) {
-                    fprintf(cpu_index, "%u\n", control_index[i]);
-                    fprintf(dpu_index, "%u\n", index[i]);
+                    fprintf(cpu_index, "%u\n", control_index[idx]);
+                    fprintf(dpu_index, "%u\n", index[idx]);
                 }
             }
             if (wrap.options.verbose > 3 && outfiles == OK) {
