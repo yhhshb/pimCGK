@@ -15,7 +15,7 @@ int launch_benchmark_main(int argc, char *argv[]) {
     len_t *index, *control_index;
     size_t measurements[ALGOSIZE];
     func_t algos[ALGOSIZE];
-    size_t i, max_bucket_size;
+    size_t i, j, max_bucket_size;
     int err, check_result;
 
     assert(argv);
@@ -55,6 +55,7 @@ int launch_benchmark_main(int argc, char *argv[]) {
     if (!err && wrap.options.check) {
         int ok, outfiles;
         FILE *cpu_index, *dpu_index;
+        size_t line_counter;
 
         ok = 1;
         cpu_index = dpu_index = NULL;
@@ -68,11 +69,24 @@ int launch_benchmark_main(int argc, char *argv[]) {
                 outfiles = OK;
             }
         }
-        for (i = 0; i < wrap.options.n * (wrap.options.bucket_size - 1); ++i) {
-            if (index[i] != control_index[i]) ok = 0;
+        max_bucket_size = wrap.options.bucket_size - 1; /*reusing variable for psize */
+        for (i = 0; i < wrap.options.n; ++i) {
             if (wrap.options.verbose > 3 && outfiles == OK) {
-                fprintf(cpu_index, "%u\n", control_index[i]);
-                fprintf(dpu_index, "%u\n", index[i]);
+                fprintf(cpu_index, "\nBucket [%lu] -----------------------------------------------------------", i);
+                fprintf(dpu_index, "\nBucket [%lu] -----------------------------------------------------------", i);
+            }
+            for (j = 0; j < max_bucket_size; ++j) {
+                size_t idx = i * max_bucket_size + j;
+                if (index[idx] != control_index[idx]) ok = 0;
+
+                if (wrap.options.verbose > 3 && outfiles == OK) {
+                    fprintf(cpu_index, "%u\n", control_index[i]);
+                    fprintf(dpu_index, "%u\n", index[i]);
+                }
+            }
+            if (wrap.options.verbose > 3 && outfiles == OK) {
+                fprintf(cpu_index, "-----------------------------------------------------------\n");
+                fprintf(dpu_index, "-----------------------------------------------------------\n");
             }
         }
         if (ok) fprintf(stderr, "Everything is fine\n");

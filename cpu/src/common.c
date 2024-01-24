@@ -100,13 +100,6 @@ int io_destroy(io_t *const io_vector) {
     int err;
     assert(io_vector);
     err = OK;
-    // for (i = 0; i < io_vector->size; ++i) {
-    //     err = bucket_destroy(&io_vector->slices[i].bucket);
-    //     if (io_vector->slices[i].permutation) {
-    //         free(io_vector->slices[i].permutation);
-    //         io_vector->slices[i].permutation = NULL;
-    //     }
-    // }
     free(io_vector->buckets_buffer);
     free(io_vector->sizes_buffer);
     free(io_vector->permutation_buffer);
@@ -127,8 +120,18 @@ int sort_pair_by_value(const void* a, const void* b) {
     pair_t p1 = *(const pair_t*)a;
     pair_t p2 = *(const pair_t*)b;
 
-    if (p1.val == p2.val) return (long)p1.idx - (long)p2.idx; /* stable sorting */
-    return (long)p1.val - (long)p2.val;
+    if (p1.idx == p2.idx) {
+        fprintf(stderr, "Error, same index while sorting results\n");
+        exit(LOGIC_ERROR);
+    }
+    if (p1.val == p2.val) { /* stable sorting that works for any type */
+        if (p1.idx < p2.idx) return -1;
+        else if (p1.idx > p2.idx) return 1;
+        else return 0;
+    }
+    if (p1.val < p2.val) return -1;
+    else if (p1.val > p2.val) return 1;
+    else return 0;
 }
 
 int aggregate_results(opt_t const * const opts, io_t const * const results, len_t *const index) {
@@ -152,6 +155,7 @@ int aggregate_results(opt_t const * const opts, io_t const * const results, len_
         }
 
         if (opts->verbose > 2) {
+            fprintf(stderr, "\nBucket [%lu] -----------------------------------------------------------", i);
             fprintf(stderr, "Before sorting:\n");
             for (j = 0; j < psize; ++j) {
                 fprintf(stderr, "(%u, %u), ", pairs[j].idx, pairs[j].val);
@@ -167,9 +171,12 @@ int aggregate_results(opt_t const * const opts, io_t const * const results, len_
                 fprintf(stderr, "(%u, %u), ", pairs[j].idx, pairs[j].val);
             }
             fprintf(stderr, "\n");
+            fprintf(stderr, "-----------------------------------------------------------\n");
         }
 
-        for (j = 0; j < psize; ++j) index[i * psize + j] = pairs[j].idx;
+        for (j = 0; j < psize; ++j) {
+            index[i * psize + j] = pairs[j].idx;
+        }
     }
 
     if (pairs) free(pairs);
@@ -318,43 +325,3 @@ void print_options_csv(FILE* ostrm, opt_t* options) {
     fprintf(ostrm, "%lu", options->seed);
 }
 
-/*
-int bucket_init(opt_t const* const opts, xoshiro256pp_state_t *const state, bucket_t* bucket) {
-    string_t buffer;
-    len_t i;
-    int err;
-
-    assert(opts);
-    assert(state);
-    assert(bucket);
-
-    err = OK;
-    if (!err) err = string_create(&buffer, opts->sequence_length);
-    if (!err) err = string_create(&bucket->sequences, 0);
-    if (!err) err = string_reserve(&bucket->sequences, BUCKET_CAPACITY);
-    if (!err) err = get_random_string(state, &bucket->sequences, opts->sequence_length);
-    // fprintf(stderr, "original:\n%.*s\n", opts->sequence_length, bucket->sequences.payload);
-    bucket->sizes = (len_t*)malloc(opts->bucket_size * sizeof(len_t));
-    if (bucket->sizes == NULL) err = MALLOC_ERROR;
-    bucket->sizes[0] = opts->sequence_length;
-    for (i = 1; i < opts->bucket_size && !err; ++i) {
-        err = mutate(state, bucket->sequences.payload, bucket->sizes[0], opts->mutation_probability, opts->indel_fraction, opts->extension_probability, &buffer);
-        bucket->sizes[i] = buffer.size + bucket->sizes[i-1];
-        if (!err) err = string_concat(&bucket->sequences, &buffer);
-        // fprintf(stderr, "mutated [%u]:\n%.*s\n", i - 1, buffer.size, buffer.payload);
-    }
-    if (!err) string_destroy(&buffer);
-    return err;
-}
-
-int bucket_destroy(bucket_t *const bucket) {
-    int err;
-    err = OK;
-    err = string_destroy(&bucket->sequences);
-    if (bucket->sizes) {
-        free(bucket->sizes);
-        bucket->sizes = NULL;
-    }
-    return err;
-}
-*/
