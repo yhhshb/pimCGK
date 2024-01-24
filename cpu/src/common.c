@@ -54,7 +54,7 @@ int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_
         }
         err = get_random_string(&state, io_vector->buckets_buffer + bucket_start + mutated_start, opts->sequence_length);
         io_vector->buckets[i].sizes[0] = opts->sequence_length;
-        mutated_start = opts->sequence_length;
+        mutated_start = opts->sequence_length; /* length of original sequence is default length */
         for (j = 1; !err && j < opts->bucket_size; ++j) {
             err = mutate(
                 &state, 
@@ -92,6 +92,10 @@ int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_
             if (opts->bucket_size) bucket_start += io_vector->buckets[i].sizes[opts->bucket_size - 1];
         }
     }
+    if (buffer_size >= BUCKET_CAPACITY) {
+        io_destroy(io_vector);
+        return RUNTIME_ERROR;
+    }
     if (opts->verbose > 0) fprintf(stderr, "DONE!\n");
     return err;
 }
@@ -100,10 +104,10 @@ int io_destroy(io_t *const io_vector) {
     int err;
     assert(io_vector);
     err = OK;
-    free(io_vector->buckets_buffer);
-    free(io_vector->sizes_buffer);
-    free(io_vector->permutation_buffer);
-    free(io_vector->buckets);
+    if (io_vector->buckets_buffer) free(io_vector->buckets_buffer);
+    if (io_vector->sizes_buffer) free(io_vector->sizes_buffer);
+    if (io_vector->permutation_buffer) free(io_vector->permutation_buffer);
+    if (io_vector->buckets) free(io_vector->buckets);
     io_vector->buckets_buffer = NULL;
     io_vector->sizes_buffer = NULL;
     io_vector->permutation_buffer = NULL;
