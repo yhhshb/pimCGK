@@ -30,7 +30,7 @@ mkdir -p $RESULTS_DIR
 
 if [ ! -f $RESULTS ]
 then
-    echo "n,sequence length,bucket size,embedding trials,threads,dpus,mutation probability,indel fraction,extension probability,seed,cgk cpu time,cgk dpu time,check" > $RESULTS
+    echo "n,sequence length,bucket size,embedding trials,threads,dpus,mutation probability,indel fraction,extension probability,seed,check,ed cpu time,cgk cpu time,cgk dpu time" > $RESULTS
 fi
 
 MUTATION_PROBABILITY=0.1

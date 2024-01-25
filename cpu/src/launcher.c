@@ -35,7 +35,7 @@ int launch_benchmark_main(int argc, char *argv[]) {
     if (!err) err = io_init(&wrap.options, &wrap.v, &max_bucket_size);
     if (!err) index = (len_t*) malloc(wrap.options.n * (wrap.options.bucket_size - 1) * sizeof(len_t));
     if (!err && index == NULL) err = MALLOC_ERROR;
-    for (i = 1; i < ALGOSIZE && !err; ++i) {
+    for (i = 0; i < ALGOSIZE && !err; ++i) {
         if (algos[i]) {
             if (!err) {
                 if (algos[i] == cgk_pim_exe) benchmark_pim(algos[i], max_bucket_size, &wrap, &measurements[i]);
@@ -101,11 +101,11 @@ int launch_benchmark_main(int argc, char *argv[]) {
     if (control_index) free(control_index);
     if (!err) io_destroy(&wrap.v);
     print_options_csv(stdout, &wrap.options);
-    fprintf(stdout, ",");
-    for (i = 1; i < ALGOSIZE && !err; ++i) {
+    fprintf(stdout, ",%d,", check_result);
+    for (i = 0; i < ALGOSIZE && !err; ++i) {
         fprintf(stdout, "%lu", measurements[i]);
         if (i != ALGOSIZE - 1) fprintf(stdout, ",");
     }
-    fprintf(stdout, ",%d\n", check_result);
+    fprintf(stdout, "\n");
     return err;
 }
