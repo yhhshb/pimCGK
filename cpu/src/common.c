@@ -34,9 +34,9 @@ int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_
     if (io_vector->buckets == NULL) return MALLOC_ERROR;
     if (opts->verbose > 0) {
         fprintf(stderr, "DONE!\n");
+        fprintf(stderr, "Allocated buffer of size = %lu\n", buffer_size);
         fprintf(stderr, "Generating data...");
     }
-
     *max_bucket_len = 0;
     bucket_start = 0;
     xoshiro256pp_seed_state(&state, opts->seed);
@@ -80,10 +80,10 @@ int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_
         if (opts->bucket_size) bucket_start += io_vector->buckets[i].sizes[opts->bucket_size - 1];
     }
 
-    fprintf(stderr, "buffer size = %lu\n", buffer_size);
+    if (opts->verbose > 0) fprintf(stderr, "buffer size = %lu\n", buffer_size);
     /*If the buffer is not big enough to avoid overflows during transfers to DPUs, reallocate one last time*/
     if (((io_vector->buckets[0].sequences + buffer_size) - io_vector->buckets[opts->n - 1].sequences) < *max_bucket_len) {
-        fprintf(stderr, "last realloc\n");
+        if (opts->verbose > 0) fprintf(stderr, "last realloc\n");
         io_vector->buckets_buffer = update_buffer(
             io_vector->buckets_buffer, 
             &buffer_size, 
@@ -94,11 +94,11 @@ int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_
             io_vector->buckets[i].sequences = &io_vector->buckets_buffer[bucket_start];
             if (opts->bucket_size) bucket_start += io_vector->buckets[i].sizes[opts->bucket_size - 1];
         }
+        if (opts->verbose > 0) fprintf(stderr, "buffer size = %lu\n", buffer_size);
     }
-    fprintf(stderr, "buffer size = %lu\n", buffer_size);
     if (buffer_size > (BUCKET_CAPACITY * opts->n)) {
         io_destroy(io_vector);
-        fprintf(stderr, "[Error]: Total bucket size > BUCKET_CAPACITY (Avoiding indels might help)\n");
+        if (opts->verbose > 0) fprintf(stderr, "[Error]: Total buffer size = %lu > %u (Avoiding indels might help)\n", buffer_size, BUCKET_CAPACITY * opts->n);
         return RUNTIME_ERROR;
     }
     if (opts->verbose > 0) fprintf(stderr, "DONE!\n");
