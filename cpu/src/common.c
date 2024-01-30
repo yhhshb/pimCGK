@@ -96,9 +96,10 @@ int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_
         }
         if (opts->verbose > 0) fprintf(stderr, "buffer size = %lu\n", buffer_size);
     }
-    if (buffer_size > (BUCKET_CAPACITY * opts->n)) {
+    mutated_length = ((size_t)opts->n) * BUCKET_CAPACITY; /* reusing variable */
+    if (buffer_size > mutated_length) {
         io_destroy(io_vector);
-        if (opts->verbose > 0) fprintf(stderr, "[Error]: Total buffer size = %lu > %u (Avoiding indels might help)\n", buffer_size, BUCKET_CAPACITY * opts->n);
+        if (opts->verbose > 0) fprintf(stderr, "[Error]: Total buffer size = %lu > %lu (Avoiding indels might help)\n", buffer_size, mutated_length);
         return RUNTIME_ERROR;
     }
     if (opts->verbose > 0) fprintf(stderr, "DONE!\n");
