@@ -22,7 +22,7 @@ int io_init(opt_t const * const opts, io_t *const io_vector, size_t* max_bucket_
     assert(max_bucket_len);
 
     err = OK;
-    buffer_size = opts->n * opts->bucket_size * opts->sequence_length;
+    buffer_size = ((size_t)opts->n) * opts->bucket_size * opts->sequence_length;
     if (opts->verbose > 0) fprintf(stderr, "Allocating data...");
     io_vector->buckets_buffer = (char*)malloc(buffer_size);
     if (io_vector->buckets_buffer == NULL) return MALLOC_ERROR;
