@@ -229,6 +229,7 @@ void print_help() {
     fprintf(stderr, "\t-e : extension probability of each indel [0] (0 <= e <= 1)\n");
     fprintf(stderr, "\t-v : verbosity level [0]\n");
     fprintf(stderr, "\t-c : compare CPU and DPU outputs for consistency check\n");
+    fprintf(stderr, "\t-h : show this help\n");
 }
 
 int parse_options(int argc, char **argv, opt_t* opts) {
@@ -251,15 +252,17 @@ int parse_options(int argc, char **argv, opt_t* opts) {
     opts->extension_probability = 0;
     opts->verbose = 0;
     opts->check = 0;
+    opts->algo_start = 1;
+    opts->algo_end = ALGOSIZE;
 
-    while((c = ketopt(&kopt, argc, argv, 1, "l:n:b:d:t:u:x:s:m:f:e:v:ch", NULL)) >= 0) {
-        /**/ if (c == 'n') opts->n = strtoul(kopt.arg, NULL, 10);
+    while((c = ketopt(&kopt, argc, argv, 1, "x:n:l:b:d:t:u:s:m:f:e:v:i:j:ch", NULL)) >= 0) {
+        /**/ if (c == 'x') opts->dpu_binary = kopt.arg;
+        else if (c == 'n') opts->n = strtoul(kopt.arg, NULL, 10);
         else if (c == 'l') opts->sequence_length = strtoul(kopt.arg, NULL, 10);
         else if (c == 'b') opts->bucket_size = strtoul(kopt.arg, NULL, 10);
         else if (c == 'd') opts->embedding_trials = strtoul(kopt.arg, NULL, 10);
         else if (c == 't') opts->nthreads = strtoul(kopt.arg, NULL, 10);
         else if (c == 'u') opts->ndpus = strtoul(kopt.arg, NULL, 10);
-        else if (c == 'x') opts->dpu_binary = kopt.arg;
         else if (c == 's') opts->seed = strtoul(kopt.arg, NULL, 10);
         else if (c == 'm') opts->mutation_probability = strtod(kopt.arg, NULL);
         else if (c == 'f') opts->indel_fraction = strtod(kopt.arg, NULL);
@@ -267,10 +270,24 @@ int parse_options(int argc, char **argv, opt_t* opts) {
         else if (c == 'v') {
             size_t verbose = strtoul(kopt.arg, NULL, 10);
             if (verbose > 255) {
-                fprintf(stderr, "too high degree of verbosiness\n");
-                return ERROR;
+                fprintf(stderr, "[Error] Too high degree of verbosiness\n");
+                return ARGUMENT_ERROR;
             }
             opts->verbose = (unsigned char)verbose;
+        } else if (c == 'i') {
+            size_t algo_start = strtoul(kopt.arg, NULL, 10);
+            if (algo_start >= ALGOSIZE) {
+                fprintf(stderr, "[Error] Algorithm start iterator out of bounds\n");
+                return ARGUMENT_ERROR;
+            }
+            opts->algo_start = (unsigned char)algo_start;
+        } else if (c == 'j') {
+            size_t algo_end = strtoul(kopt.arg, NULL, 10);
+            if (algo_end >= ALGOSIZE) {
+                fprintf(stderr, "[Error] Algorithm start iterator out of bounds\n");
+                return ARGUMENT_ERROR;
+            }
+            opts->algo_end = (unsigned char)algo_end;
         } else if (c == 'c') {
             opts->check = TRUE;
         } else if (c == 'h') {
@@ -296,6 +313,10 @@ int parse_options(int argc, char **argv, opt_t* opts) {
     }
     if (opts->bucket_size * opts->sequence_length > BUCKET_CAPACITY) {
         fprintf(stderr, "Sequences won't fit inside buckets for the specified parameters (decrease either -b or -l)\n");
+        return ARGUMENT_ERROR;
+    }
+    if (opts->algo_start > opts->algo_end) {
+        fprintf(stderr, "Algorithm start iterator > stop iterator\n");
         return ARGUMENT_ERROR;
     }
     if (opts->nthreads > opts->n) opts->nthreads = opts->n;

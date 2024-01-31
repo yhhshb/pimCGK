@@ -8,8 +8,6 @@
 #include "../include/cpu_wrapper.h"
 #include "../include/pim_wrapper.h"
 
-#define ALGOSIZE 3
-
 int launch_benchmark_main(int argc, char *argv[]) {
     io_wrapper_t wrap;
     len_t *index, *control_index;
@@ -27,15 +25,13 @@ int launch_benchmark_main(int argc, char *argv[]) {
     err = 0;
     index = NULL;
     control_index = NULL;
-    for (i = 0; i < ALGOSIZE; ++i) {
-        measurements[i] = 0;
-    }
+    for (i = 0; i < ALGOSIZE; ++i) measurements[i] = 0;
     if (!err) err = parse_options(argc, argv, &wrap.options);
     if (wrap.options.verbose > 0) print_options(stderr, &wrap.options);
     if (!err) err = io_init(&wrap.options, &wrap.v, &max_bucket_size);
     if (!err) index = (len_t*) malloc(wrap.options.n * (wrap.options.bucket_size - 1) * sizeof(len_t));
     if (!err && index == NULL) err = MALLOC_ERROR;
-    for (i = 0; i < ALGOSIZE && !err; ++i) {
+    for (i = wrap.options.algo_start; i < wrap.options.algo_end && !err; ++i) {
         if (algos[i]) {
             if (!err) {
                 if (algos[i] == cgk_pim_exe) benchmark_pim(algos[i], max_bucket_size, &wrap, &measurements[i]);
@@ -102,7 +98,7 @@ int launch_benchmark_main(int argc, char *argv[]) {
     if (!err) io_destroy(&wrap.v);
     print_options_csv(stdout, &wrap.options);
     fprintf(stdout, ",%d,", check_result);
-    for (i = 0; i < ALGOSIZE && !err; ++i) {
+    for (i = wrap.options.algo_start; i < wrap.options.algo_end && !err; ++i) {
         fprintf(stdout, "%lu", measurements[i]);
         if (i != ALGOSIZE - 1) fprintf(stdout, ",");
     }

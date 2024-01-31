@@ -10,6 +10,7 @@
 
 typedef uint32_t len_t;
 #define LEN_MAX 0xFFFFFFFF
+#define ALGOSIZE 3
 
 typedef struct {
     len_t n; /* number of random sequences (originals) */
@@ -25,6 +26,8 @@ typedef struct {
     double extension_probability;
     unsigned char verbose;
     unsigned char check;
+    unsigned char algo_start;
+    unsigned char algo_end;
 } opt_t;
 
 typedef struct {
