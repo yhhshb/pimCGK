@@ -1,2 +1,2 @@
 # pimCGK
-CGK embedding playground for UPMEM's PIM
+Benchmarks of CGK embeddings on UPMEM's PIM architecture
