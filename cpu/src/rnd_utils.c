@@ -1,3 +1,4 @@
+#include "../../debug_option.h"
 #include <assert.h>
 #include <stdint.h>
 #include "../include/rnd_utils.h"

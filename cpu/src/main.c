@@ -1,3 +1,4 @@
+#include "../../debug_option.h"
 #include <stdio.h>
 #include "../include/launcher.h"
 #include "../include/tests.h"

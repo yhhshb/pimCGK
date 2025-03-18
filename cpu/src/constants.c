@@ -1,3 +1,4 @@
+#include "../../debug_option.h"
 #include "../include/constants.h"
 
 unsigned char enc_nuc_table[256] = {

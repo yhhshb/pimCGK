@@ -1,3 +1,4 @@
+#include "../../debug_option.h"
 #define _POSIX_C_SOURCE 199309L
 #include <time.h>
 #undef _POSIX_C_SOURCE
